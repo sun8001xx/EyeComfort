@@ -1,5 +1,7 @@
 # EyeComfort
 
+<img src="docs/screenshots/app-icon.png" alt="EyeComfort 图标" width="72" height="72" align="left" hspace="12" />
+
 一个 macOS 菜单栏小工具：把「护眼开关 + 亮度 + 色调」收进一个面板，点一下即生效。
 
 用电脑的时间越长，眼睛越容易累。有些是屏幕本身的问题，有些是系统“自作聪明”的自动处理——比如看久了屏幕会发亮、白底会发刺。**EyeComfort 把这些开关交回给你自己：想关哪一项，自己动手；想调什么，自己拖滑块。**
@@ -47,13 +49,11 @@
 | **色调** | **亮度** |
 | ![色调](docs/screenshots/tone.png) | ![亮度](docs/screenshots/brightness.png) |
 
-界面内置三种语言（右上角切换）：
+界面内置三种语言（右上角切换），下面分别是英文、日文界面预览：
 
 | English | 日本語 |
 |---|---|
 | ![EN](docs/screenshots/en_presets.png) | ![JA](docs/screenshots/ja_presets.png) |
-
-![应用图标](docs/screenshots/app-icon.png)
 
 其他语言说明：[English](README.en.md) · [日本語](README.ja.md)
 

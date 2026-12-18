@@ -1,5 +1,7 @@
 # EyeComfort
 
+<img src="docs/screenshots/app-icon.png" alt="EyeComfort アイコン" width="72" height="72" align="left" hspace="12" />
+
 macOS のメニューバー常駐ユーティリティ。「目に優しいスイッチ ＋ 明るさ ＋ 色調」を 1 つのパネルにまとめ、タップですぐ反映します。
 
 画面を見続ける時間が長いほど、目は疲れやすくなります。原因はディスプレイそのものだったり、システムの“おせっかいな自動調整”（周囲に合わせて明るさや色温を変えたり、白をまぶしく見せる処理を重ねたり）だったりします。**EyeComfort は、そのスイッチをあなたの手に戻します。切りたいものは自分でオフに、合わせたいものは自分でスライダーを動かす——それだけです。**
@@ -45,15 +47,13 @@ macOS のメニューバー常駐ユーティリティ。「目に優しいス�
 |---|---|
 | ![プリセット](docs/screenshots/ja_presets.png) | ![機能](docs/screenshots/ja_switches.png) |
 | **色調** | **明るさ** |
-| ![色調](docs/screenshots/ja_tone.png) | ![明るさ](docs/screenshots/brightness.png) |
+| ![色調](docs/screenshots/ja_tone.png) | ![明るさ](docs/screenshots/ja_brightness.png) |
 
-UI は 3 言語に対応（右上で切替）：
+UI は 3 言語に対応（右上で切替）。ほかの 2 言語のプレビュー：
 
 | 中文 | English |
 |---|---|
 | ![中文](docs/screenshots/presets.png) | ![English](docs/screenshots/en_presets.png) |
-
-![アプリアイコン](docs/screenshots/app-icon.png)
 
 他の言語：[中文](README.md) · [English](README.en.md)
 

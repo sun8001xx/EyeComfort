@@ -1,5 +1,7 @@
 # EyeComfort
 
+<img src="docs/screenshots/app-icon.png" alt="EyeComfort icon" width="72" height="72" align="left" hspace="12" />
+
 A small macOS menu bar app that puts **eye-comfort switches, brightness and tone** in one panel — tap once and it takes effect.
 
 The longer we stare at a screen, the more tired our eyes get. Some of that comes from the display itself; some comes from the system quietly "helping" — auto-adjusting brightness or colour temperature, or layering subtle processing that makes white text feel harsh. **EyeComfort hands those switches back to you: turn off what you want, tune what you want, one slider at a time.**
@@ -45,15 +47,13 @@ Three steps:
 |---|---|
 | ![Presets](docs/screenshots/en_presets.png) | ![Features](docs/screenshots/en_switches.png) |
 | **Tone** | **Brightness** |
-| ![Tone](docs/screenshots/en_tone.png) | ![Brightness](docs/screenshots/brightness.png) |
+| ![Tone](docs/screenshots/en_tone.png) | ![Brightness](docs/screenshots/en_brightness.png) |
 
-The interface is available in three languages (switch at the top right):
+The interface is available in three languages (switch at the top right). Previews of the other two:
 
 | 中文 | 日本語 |
 |---|---|
 | ![中文](docs/screenshots/presets.png) | ![日本語](docs/screenshots/ja_presets.png) |
-
-![App icon](docs/screenshots/app-icon.png)
 
 Other languages: [中文](README.md) · [日本語](README.ja.md)
 
