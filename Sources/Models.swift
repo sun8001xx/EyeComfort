@@ -107,8 +107,8 @@ enum ParamDoc {
         case "uniformity": name = "屏幕均匀性"
         default: name = ""
         }
-        return on ? "当前：已关闭\(name) ✓ 护眼已生效"
-                  : "当前：系统原样（\(name)还开着，打开右边开关可关闭它）"
+        return on ? L("当前：已关闭%@ ✓ 护眼已生效", L(name))
+                  : L("当前：系统原样（%@还开着，打开右边开关可关闭它）", L(name))
     }
     /// 开关行的标题：直接写“关闭 XX”，打开 = 生效
     static func switchTitle(_ key: String) -> String {

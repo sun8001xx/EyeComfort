@@ -239,6 +239,7 @@ struct ToggleRow: View {
 struct ContentView: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var watcher: Watcher
+    @ObservedObject private var lang = Lang.shared
 
     enum Tab: String, CaseIterable, Identifiable {
         case presets = "档位"
@@ -296,14 +297,30 @@ struct ContentView: View {
             AppMark(size: 32)
             VStack(alignment: .leading, spacing: 1) {
                 Text("EyeComfort").font(.system(size: 14, weight: .semibold))
-                Text("护眼显示调节").font(.system(size: 10.5)).foregroundStyle(.secondary)
+                Text(L("护眼显示调节")).font(.system(size: 10.5)).foregroundStyle(.secondary)
             }
             Spacer()
+            Menu {
+                ForEach(Lang.Code.allCases) { c in
+                    Button {
+                        lang.code = c
+                    } label: {
+                        if c == lang.code { Text("✓ \(c.label)") } else { Text(c.label) }
+                    }
+                }
+            } label: {
+                Text(lang.code.label)
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(.secondary)
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .help(L("语言"))
             HStack(spacing: 5) {
                 Circle()
                     .fill(watcher.running ? Color.green : Color.secondary.opacity(0.5))
                     .frame(width: 6, height: 6)
-                Text(watcher.running ? "看护中" : "已停止")
+                Text(L(watcher.running ? "看护中" : "已停止"))
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(watcher.running ? .primary : .secondary)
             }
@@ -321,7 +338,7 @@ struct ContentView: View {
                 Button {
                     withAnimation(.easeOut(duration: 0.15)) { tab = t }
                 } label: {
-                    Text(t.rawValue)
+                    Text(L(t.rawValue))
                         .font(.system(size: 12, weight: tab == t ? .semibold : .regular))
                         .foregroundStyle(tab == t ? Color.white : Color.secondary)
                         .frame(maxWidth: .infinity)
@@ -343,7 +360,7 @@ struct ContentView: View {
 
     private var presetsTab: some View {
         VStack(spacing: 10) {
-            Card("现成档位", hint: "点一下整套套用") {
+            Card(L("现成档位"), hint: L("点一下整套套用")) {
                 VStack(spacing: 2) {
                     ForEach(Array(store.allProfiles.enumerated()), id: \.element.id) { idx, p in
                         presetRow(p)
@@ -353,18 +370,18 @@ struct ContentView: View {
                     }
                 }
             }
-            Card("把我的设置存成档位", hint: "以后一键切回") {
+            Card(L("把我的设置存成档位"), hint: L("以后一键切回")) {
                 HStack(spacing: 6) {
-                    TextField("起个名字，例如：晚上看文档", text: $savedName)
+                    TextField(L("起个名字，例如：晚上看文档"), text: $savedName)
                         .textFieldStyle(.roundedBorder)
                         .controlSize(.small)
-                    Button("保存") { saveCustom() }
+                    Button(L("保存")) { saveCustom() }
                         .controlSize(.small)
                         .buttonStyle(.borderedProminent)
                         .disabled(savedName.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
-            noteBox("档位 = 一整套现成的调好的参数（开关 + 色调 + 亮度）。点一下整套恢复，不用一个个拖。自己调顺眼后，在上面起个名字存下来。")
+            noteBox(L("档位 = 一整套现成的调好的参数（开关 + 色调 + 亮度）。点一下整套恢复，不用一个个拖。自己调顺眼后，在上面起个名字存下来。"))
         }
     }
 
@@ -375,12 +392,12 @@ struct ContentView: View {
             Button {
                 store.settings = p.settings
                 Applier.apply(p.settings)
-                flash("已应用：\(p.name)")
+                flash(L("已应用：%@", presetName(p)))
             } label: {
                 HStack(spacing: 9) {
                     GlyphTile(glyph: selected ? "✓" : "○", color: selected ? brand : Color.secondary, size: 22)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(p.name)
+                        Text(presetName(p))
                             .font(.system(size: 12.5, weight: selected ? .semibold : .regular))
                             .foregroundStyle(.primary)
                         Text(p.summary)
@@ -403,14 +420,19 @@ struct ContentView: View {
             if custom {
                 Button {
                     store.deleteCustomProfile(p.name)
-                    flash("已删除档位：\(p.name)")
+                    flash(L("已删除档位：%@", presetName(p)))
                 } label: {
                     Text("✕").font(.system(size: 11)).foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
-                .help("删除这个自定义档位")
+                .help(L("删除这个自定义档位"))
             }
         }
+    }
+
+    private func presetName(_ p: Profile) -> String {
+        let builtinNames = ["出厂默认", "温和模式", "标准模式"]
+        return builtinNames.contains(p.name) ? L(p.name) : p.name
     }
 
     private func saveCustom() {
@@ -418,36 +440,36 @@ struct ContentView: View {
         guard !n.isEmpty else { return }
         store.saveCustomProfile(name: n)
         savedName = ""
-        flash("已保存档位：\(n)")
+        flash(L("已保存档位：%@", n))
     }
 
     // MARK: 特性开关（UI 语义：打开 = 关闭该系统特性；默认全部未处理 = 系统原样）
 
     private var switchesTab: some View {
         VStack(spacing: 10) {
-            Card("关闭原厂特性", hint: "打开 = 关掉它，自己动手一项项来") {
+            Card(L("关闭原厂特性"), hint: L("打开 = 关掉它，自己动手一项项来")) {
                 VStack(spacing: 9) {
-                    ToggleRow(glyph: "▦", color: gDeep, title: ParamDoc.switchTitle("dither"),
+                    ToggleRow(glyph: "▦", color: gDeep, title: L(ParamDoc.switchTitle("dither")),
                               tip: ParamDoc.switchStatus("dither", on: store.settings.offDither),
-                              doc: ParamDoc.switchDocs["dither"]!.detail,
+                              doc: L(ParamDoc.switchDocs["dither"]!.detail),
                               isOn: $store.settings.offDither,
                               onChange: applyNow)
                     Divider().opacity(0.5)
-                    ToggleRow(glyph: "☀", color: gLeaf, title: ParamDoc.switchTitle("brightComp"),
+                    ToggleRow(glyph: "☀", color: gLeaf, title: L(ParamDoc.switchTitle("brightComp")),
                               tip: ParamDoc.switchStatus("brightComp", on: store.settings.offBrightnessComp),
-                              doc: ParamDoc.switchDocs["brightComp"]!.detail,
+                              doc: L(ParamDoc.switchDocs["brightComp"]!.detail),
                               isOn: $store.settings.offBrightnessComp,
                               onChange: applyNow)
                     Divider().opacity(0.5)
-                    ToggleRow(glyph: "◐", color: gTeal, title: ParamDoc.switchTitle("tempComp"),
+                    ToggleRow(glyph: "◐", color: gTeal, title: L(ParamDoc.switchTitle("tempComp")),
                               tip: ParamDoc.switchStatus("tempComp", on: store.settings.offTempComp),
-                              doc: ParamDoc.switchDocs["tempComp"]!.detail,
+                              doc: L(ParamDoc.switchDocs["tempComp"]!.detail),
                               isOn: $store.settings.offTempComp,
                               onChange: applyNow)
                     Divider().opacity(0.5)
-                    ToggleRow(glyph: "▢", color: gMint, title: ParamDoc.switchTitle("uniformity"),
+                    ToggleRow(glyph: "▢", color: gMint, title: L(ParamDoc.switchTitle("uniformity")),
                               tip: ParamDoc.switchStatus("uniformity", on: store.settings.offUniformity),
-                              doc: ParamDoc.switchDocs["uniformity"]!.detail,
+                              doc: L(ParamDoc.switchDocs["uniformity"]!.detail),
                               isOn: $store.settings.offUniformity,
                               onChange: applyNow)
                 }
@@ -458,8 +480,8 @@ struct ContentView: View {
                 Text(openedCount == 4 ? "✓" : "·")
                     .font(.system(size: 11))
                 Text(openedCount == 4
-                     ? "四项全部关闭 ✓ 原厂那几层自动处理都拿掉了，画面最稳定。"
-                     : "这四项出厂默认都开着。自己动手打开右侧开关 = 关掉它（已关 \(openedCount)/4 项）。")
+                     ? L("四项全部关闭 ✓ 原厂那几层自动处理都拿掉了，画面最稳定。")
+                     : L("这四项出厂默认都开着。自己动手打开右侧开关 = 关掉它（已关 %d/4 项）。", openedCount))
                     .font(.system(size: 10.5))
                     .foregroundStyle(openedCount == 4 ? brand : .secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -482,8 +504,8 @@ struct ContentView: View {
                     HStack(spacing: 8) {
                         GlyphTile(glyph: "◈", color: brand)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text("手动调色调").font(.system(size: 12.5, weight: .medium))
-                            Text("打开后才生效").font(.system(size: 10.5)).foregroundStyle(.secondary)
+                            Text(L("手动调色调")).font(.system(size: 12.5, weight: .medium))
+                            Text(L("打开后才生效")).font(.system(size: 10.5)).foregroundStyle(.secondary)
                         }
                         Spacer(minLength: 6)
                         Toggle("", isOn: $store.settings.toneEngineOn)
@@ -499,8 +521,8 @@ struct ContentView: View {
                                 .frame(width: 15, height: 15)
                                 .background(Circle().fill(brand.opacity(0.16)))
                             Text(bdRunning
-                                 ? "现在是关着的：色调由 BetterDisplay 负责。想用本应用的调色，请先退出 BetterDisplay 再打开上面的开关（两个同时改会打架）。"
-                                 : "现在是关着的：拖下面的滑块只会记住数值，屏幕不会变。想真的调屏幕，打开上面的开关即可。")
+                                 ? L("现在是关着的：色调由 BetterDisplay 负责。想用本应用的调色，请先退出 BetterDisplay 再打开上面的开关（两个同时改会打架）。")
+                                 : L("现在是关着的：拖下面的滑块只会记住数值，屏幕不会变。想真的调屏幕，打开上面的开关即可。"))
                                 .font(.system(size: 10.5))
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -522,8 +544,8 @@ struct ContentView: View {
                         .frame(width: 15, height: 15)
                         .background(Circle().fill((bdRunning ? Color.orange : brand).opacity(0.16)))
                     Text(bdRunning
-                         ? "已启用，但 BetterDisplay 也在运行：两边会互相覆盖画面。要调色请先退出 BetterDisplay，否则拖了可能又弹回去。"
-                         : "已启用：现在拖滑块立即改屏幕。画面发灰或颜色怪，点下面「回到中性」一键恢复。")
+                         ? L("已启用，但 BetterDisplay 也在运行：两边会互相覆盖画面。要调色请先退出 BetterDisplay，否则拖了可能又弹回去。")
+                         : L("已启用：现在拖滑块立即改屏幕。画面发灰或颜色怪，点下面「回到中性」一键恢复。"))
                         .font(.system(size: 10.5))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -532,7 +554,7 @@ struct ContentView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill((bdRunning ? Color.orange : brand).opacity(0.08)))
 
-                Card("调色安全阀", hint: "觉得画面发灰/颜色怪就点这里") {
+                Card(L("调色安全阀"), hint: L("觉得画面发灰/颜色怪就点这里")) {
                     Button {
                         var s = store.settings
                         s.contrast = 0; s.gamma = 0; s.filterHighlight = 1.0
@@ -540,13 +562,13 @@ struct ContentView: View {
                         s.saturation = 1.0; s.filterShadow = 0
                         store.settings = s
                         Applier.apply(s)
-                        flash("已回到中性（原样）")
+                        flash(L("已回到中性（原样）"))
                     } label: {
                         HStack(spacing: 6) {
                             Text("↺").font(.system(size: 12, weight: .semibold))
                             VStack(alignment: .leading, spacing: 1) {
-                                Text("回到中性（不改亮度）").font(.system(size: 12))
-                                Text("所有色彩参数清零，画面先恢复正常").font(.system(size: 10.5)).foregroundStyle(.secondary)
+                                Text(L("回到中性（不改亮度）")).font(.system(size: 12))
+                                Text(L("所有色彩参数清零，画面先恢复正常")).font(.system(size: 10.5)).foregroundStyle(.secondary)
                             }
                             Spacer()
                         }
@@ -557,21 +579,21 @@ struct ContentView: View {
                 }
             }
 
-            Card("色彩参数", hint: store.settings.toneEngineOn ? "拖动立即生效" : "现在拖动只是保存，不会改屏幕") {
+            Card(L("色彩参数"), hint: store.settings.toneEngineOn ? L("拖动立即生效") : L("现在拖动只是保存，不会改屏幕")) {
                 VStack(spacing: 12) {
-                    toneSlider("contrast", glyph: "◐", color: gDeep, title: "对比度",
+                    toneSlider("contrast", glyph: "◐", color: gDeep, title: L("对比度"),
                                range: -0.9...0.9, value: $store.settings.contrast, fmt: { String(format: "%+.2f", $0) })
-                    toneSlider("filterHighlight", glyph: "◒", color: gLeaf, title: "白色柔化（高光）",
+                    toneSlider("filterHighlight", glyph: "◒", color: gLeaf, title: L("白色柔化（高光）"),
                                range: 0.30...1.0, value: $store.settings.filterHighlight, fmt: { String(format: "%.2f", $0) })
-                    toneSlider("gamma", glyph: "◑", color: gTeal, title: "整体明暗（中间调）",
+                    toneSlider("gamma", glyph: "◑", color: gTeal, title: L("整体明暗（中间调）"),
                                range: -0.8...0.8, value: $store.settings.gamma, fmt: { String(format: "%+.2f", $0) })
-                    toneSlider("temperature", glyph: "☀", color: brand, title: "冷暖（色温）",
+                    toneSlider("temperature", glyph: "☀", color: brand, title: L("冷暖（色温）"),
                                range: -0.5...0.5, value: $store.settings.temperature, fmt: { String(format: "%+.2f", $0) })
-                    toneSlider("bGamma", glyph: "B", color: gMint, title: "加蓝（去白底泛红）",
+                    toneSlider("bGamma", glyph: "B", color: gMint, title: L("加蓝（去白底泛红）"),
                                range: -0.5...0.5, value: $store.settings.bGamma, fmt: { String(format: "%+.2f", $0) })
-                    toneSlider("saturation", glyph: "◈", color: gLeaf, title: "鲜艳度（饱和度）",
+                    toneSlider("saturation", glyph: "◈", color: gLeaf, title: L("鲜艳度（饱和度）"),
                                range: 0.0...1.5, value: $store.settings.saturation, fmt: { String(format: "%.2f", $0) })
-                    toneSlider("filterShadow", glyph: "◕", color: gDeep, title: "暗部提亮",
+                    toneSlider("filterShadow", glyph: "◕", color: gDeep, title: L("暗部提亮"),
                                range: 0.0...1.0, value: $store.settings.filterShadow, fmt: { String(format: "%.2f", $0) })
                 }
             }
@@ -583,28 +605,28 @@ struct ContentView: View {
                             fmt: @escaping (Double) -> String) -> some View {
         let d = ParamDoc.toneDocs.first { $0.key == key }!
         return ParamSlider(glyph: glyph, color: color, title: title, range: range, value: value,
-                           format: fmt, tip: d.tip, doc: d.detail, enabled: true, onChange: applyIfTone)
+                           format: fmt, tip: L(d.tip), doc: L(d.detail), enabled: true, onChange: applyIfTone)
     }
 
     // MARK: 亮度
 
     private var brightnessTab: some View {
         VStack(spacing: 10) {
-            Card("屏幕亮度", hint: "和 F1/F2 同一条通道") {
+            Card(L("屏幕亮度"), hint: L("和 F1/F2 同一条通道")) {
                 VStack(spacing: 11) {
-                    ParamSlider(glyph: "☀", color: gLeaf, title: "屏幕亮度（硬件背光）", range: 0.0...1.0,
+                    ParamSlider(glyph: "☀", color: gLeaf, title: L("屏幕亮度（硬件背光）"), range: 0.0...1.0,
                                 value: $store.settings.hardwareBrightness,
                                 format: { String(format: "%.0f%%", $0 * 100) },
-                                tip: "和按 F1/F2 调的是同一档，最常用",
+                                tip: L("和按 F1/F2 调的是同一档，最常用"),
                                 onChange: applyNow)
-                    ParamSlider(glyph: "◐", color: gDeep, title: "再暗一点（软件压暗）", range: 0.5...1.0,
+                    ParamSlider(glyph: "◐", color: gDeep, title: L("再暗一点（软件压暗）"), range: 0.5...1.0,
                                 value: $store.settings.softwareDim,
                                 format: { String(format: "%.0f%%", $0 * 100) },
-                                tip: "硬件已调到最低还是嫌亮，再用这个往下压（会略损失对比度）",
+                                tip: L("硬件已调到最低还是嫌亮，再用这个往下压（会略损失对比度）"),
                                 onChange: applyNow)
                 }
             }
-            Card("恢复", hint: "底层开关保持不动") {
+            Card(L("恢复"), hint: L("底层开关保持不动")) {
                 Button {
                     var s = EyeSettings.factory
                     s.offDither = store.settings.offDither
@@ -613,11 +635,11 @@ struct ContentView: View {
                     s.offUniformity = store.settings.offUniformity
                     store.settings = s
                     Applier.apply(s)
-                    flash("已恢复出厂观感")
+                    flash(L("已恢复出厂观感"))
                 } label: {
                     HStack(spacing: 6) {
                         Text("↺").font(.system(size: 12, weight: .semibold))
-                        Text("恢复默认（出厂观感）").font(.system(size: 12))
+                        Text(L("恢复默认（出厂观感）")).font(.system(size: 12))
                         Spacer()
                     }
                     .padding(.vertical, 4)
@@ -625,7 +647,7 @@ struct ContentView: View {
                 .buttonStyle(.plain)
                 .foregroundStyle(.primary)
             }
-            noteBox("实际亮度 = 硬件背光 × 软件压暗。正常情况下只调硬件背光即可。")
+            noteBox(L("实际亮度 = 硬件背光 × 软件压暗。正常情况下只调硬件背光即可。"))
         }
     }
 
@@ -635,11 +657,11 @@ struct ContentView: View {
         HStack(spacing: 8) {
             AutoStartToggle()
             Spacer()
-            Button("版本说明") { showReleaseNotes = true }
+            Button(L("版本说明")) { showReleaseNotes = true }
                 .controlSize(.small)
                 .buttonStyle(.borderless)
                 .foregroundStyle(.secondary)
-            Button("退出") { NSApp.terminate(nil) }
+            Button(L("退出")) { NSApp.terminate(nil) }
                 .controlSize(.small)
                 .buttonStyle(.bordered)
         }
@@ -708,7 +730,7 @@ struct ContentView: View {
 struct AutoStartToggle: View {
     @State private var on = LaunchAgent.isEnabled
     var body: some View {
-        Toggle("开机自动恢复", isOn: $on)
+        Toggle(L("开机自动恢复"), isOn: $on)
             .toggleStyle(.checkbox)
             .controlSize(.small)
             .font(.system(size: 11.5))
@@ -724,8 +746,8 @@ struct AutoStartToggle: View {
 extension Profile {
     var summary: String {
         let s = settings
-        return String(format: "亮度 %.0f%% · 高光 %.2f · 色温 %+.2f · 饱和 %.2f",
-                      s.hardwareBrightness * 100, s.filterHighlight, s.temperature, s.saturation)
+        return L("亮度 %.0f%% · 高光 %.2f · 色温 %+.2f · 饱和 %.2f",
+                 s.hardwareBrightness * 100, s.filterHighlight, s.temperature, s.saturation)
     }
 }
 
@@ -734,6 +756,7 @@ extension Profile {
 
 struct ReleaseNotesView: View {
     @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var lang = Lang.shared
 
     private struct Note: Identifiable {
         let id = UUID()
@@ -743,6 +766,10 @@ struct ReleaseNotesView: View {
     }
 
     private let notes: [Note] = [
+        Note(version: "v1.4", date: "2026-12-18", items: [
+            "新增语言切换（中文 / English / 日本語）：面板右上角选择，立即生效并记住你的选择。",
+            "界面、四个开关的说明、色调参数说明、版本说明全部提供英文与日文翻译。",
+        ]),
         Note(version: "v1.3", date: "2026-12-16", items: [
             "修复：退出 BetterDisplay 后屏幕仍残留它写入的色彩曲线（白色发亮/发灰）——现在 EyeComfort 在启动、退出、每 20 秒巡检时，只要「手动调色调」是关着的，就自动把屏幕色彩还原成原样。",
             "实测：人为写入一条残留曲线后启动 EyeComfort，屏幕自动恢复原样；四个开关全部关闭（GPU 抖动 / 亮度补偿 / 色温补偿 / 屏幕均匀性）。",
@@ -772,9 +799,9 @@ struct ReleaseNotesView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("版本说明").font(.system(size: 15, weight: .semibold))
+                Text(L("版本说明")).font(.system(size: 15, weight: .semibold))
                 Spacer()
-                Button("关闭") { dismiss() }
+                Button(L("关闭")) { dismiss() }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
             }
@@ -798,7 +825,7 @@ struct ReleaseNotesView: View {
                             ForEach(Array(n.items.enumerated()), id: \.offset) { i, t in
                                 HStack(alignment: .top, spacing: 6) {
                                     Text("•").font(.system(size: 11)).foregroundStyle(.secondary)
-                                    Text(t)
+                                    Text(L(t))
                                         .font(.system(size: 11.5))
                                         .foregroundStyle(.primary)
                                         .fixedSize(horizontal: false, vertical: true)
@@ -809,7 +836,7 @@ struct ReleaseNotesView: View {
                             Divider().opacity(0.4)
                         }
                     }
-                    Text("配置文件位置：~/Library/Application Support/EyeComfort/")
+                    Text(L("配置文件位置：~/Library/Application Support/EyeComfort/"))
                         .font(.system(size: 10.5))
                         .foregroundStyle(.secondary)
                         .padding(.top, 4)

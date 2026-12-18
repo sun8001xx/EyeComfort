@@ -12,7 +12,21 @@
 
 ## 截图
 
-（待补：菜单栏图标 + 四个页签界面）
+| Presets | Features |
+|---|---|
+| ![Presets](docs/screenshots/presets.png) | ![Features](docs/screenshots/switches.png) |
+| **Tone** | **Brightness** |
+| ![Tone](docs/screenshots/tone.png) | ![Brightness](docs/screenshots/brightness.png) |
+
+English / 日本語:
+
+| English | 日本語 |
+|---|---|
+| ![EN](docs/screenshots/en_presets.png) | ![JA](docs/screenshots/ja_presets.png) |
+
+![App icon](docs/screenshots/app-icon.png)
+
+Other languages: [English](README.en.md) · [日本語](README.ja.md)
 
 ## 安装
 
@@ -31,6 +45,8 @@
 | 特性 | 四个底层开关：**打开 = 关掉这项原厂处理**。每项下方会显示当前结果，底部有「已关 X/4 项」进度 |
 | 色调 | 手动调色调（默认关闭）。打开后滑块立即生效；拖乱了点「回到中性」一键恢复。检测到 BetterDisplay 在运行会提醒两边会互相覆盖 |
 | 亮度 | 硬件背光（和 F1/F2 同一通道）与软件再压暗 |
+
+语言：面板右上角可切换 中文 / English / 日本語，立即生效并记住选择。
 
 tips：
 - 四个开关默认都是「系统原样」，自己动手打开才会去关掉对应的原厂处理；关掉开关即恢复原厂开着。
@@ -64,7 +80,7 @@ open build/EyeComfort.app
 swiftc -O -target arm64-apple-macos13.0 -sdk $(xcrun --show-sdk-path) \
   -o /tmp/eyetests Tests/main.swift \
   Sources/Brightness.swift Sources/Controller.swift Sources/Framebuffer.swift \
-  Sources/LaunchAgent.swift Sources/Models.swift Sources/Store.swift Sources/ToneLUT.swift \
+  Sources/LaunchAgent.swift Sources/Models.swift Sources/Store.swift Sources/ToneLUT.swift Sources/L10n.swift \
   -framework SwiftUI -framework AppKit -framework IOKit -framework CoreGraphics -framework CoreFoundation
 EYECOMFORT_HOME=/tmp/ec_test /tmp/eyetests
 ```

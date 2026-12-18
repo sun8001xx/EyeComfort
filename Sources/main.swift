@@ -40,7 +40,7 @@ final class StatusBarController: NSObject {
         if let button = statusItem.button {
             button.image = StatusIcon.make()
             button.imagePosition = .imageOnly
-            button.toolTip = "EyeComfort 护眼调节"
+            button.toolTip = L("EyeComfort 护眼调节")
             button.target = self
             button.action = #selector(togglePopover(_:))
         }
