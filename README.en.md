@@ -1,55 +1,81 @@
 # EyeComfort
 
-A small macOS menu bar utility that puts **eye-comfort switches + brightness + tone** into one panel. Changes apply instantly.
+A small macOS menu bar app that puts **eye-comfort switches, brightness and tone** in one panel — tap once and it takes effect.
 
-- Turns off built-in display processing that tires some eyes (GPU dithering / brightness compensation / color temperature compensation / uniformity correction)
-- Hardware backlight brightness (same channel as F1/F2) + optional software dimming
+The longer we stare at a screen, the more tired our eyes get. Some of that comes from the display itself; some comes from the system quietly "helping" — auto-adjusting brightness or colour temperature, or layering subtle processing that makes white text feel harsh. **EyeComfort hands those switches back to you: turn off what you want, tune what you want, one slider at a time.**
+
+- Turn off built-in display processing that tires some eyes (GPU dithering / brightness compensation / colour temperature compensation / uniformity)
+- Adjust screen brightness, and dim further in software when you need to
 - Optional manual tone controls (contrast / white softness / warm–cool / add blue / vividness)
-- Launch at login; re-applies if the system resets things
+- Auto-restore at login; if the system resets your settings, EyeComfort quietly puts them back
 - 100% local: no network, no telemetry, no accounts
 
-> Apple Silicon (arm64) only, macOS 13 or later.
+> **Device support**: currently for **Apple-silicon (M-series) Mac laptops** on macOS 13 or later. Intel Macs, external displays and other devices are still in progress.
+
+## Download
+
+**Grab the installer directly (recommended):**
+
+👉 **[Download EyeComfort 1.4 (.dmg)](https://github.com/sun8001xx/EyeComfort/releases/latest)**
+
+Or browse [all releases](https://github.com/sun8001xx/EyeComfort/releases) and pick a version.
+
+Three steps:
+1. Open the `.dmg` and drag EyeComfort into your **Applications** folder
+2. First launch may say the developer cannot be verified. In Applications, **right-click EyeComfort → Open**, then click **Open** again. This is the usual prompt for small utilities that are not on the App Store — not a virus.
+3. A green sun icon appears in the menu bar (top right). Click it to open the panel.
+
+## Friendly heads-up: before you open it, after you quit
+
+**Before you start**
+- This app changes display settings (switches, brightness, tone). Those settings are **temporary**: after a restart, a display change or closing and reopening the lid, the system may reset them. Don't worry — EyeComfort watches for that and puts them back automatically.
+- If you already use **another display or dimming tool**, please **keep only one running at a time**. Two tools adjusting the same screen will fight each other: the picture may flicker, dim suddenly, or look gray. Quit the other tool before opening EyeComfort.
+- When you first try **Manual tone**, drag the sliders slowly. If the picture looks gray or odd, hit **Reset to neutral** in the panel — one click puts everything back. You can't break anything.
+
+**When you quit**
+- The four switches **stay as you left them** after quitting; they don't snap back. To go back to the system default, reopen EyeComfort and turn the switch off.
+- If **Manual tone** is on, quitting restores the screen's colours to normal — no odd tint is left behind.
+- If **Auto-restore at login** is enabled, your settings come back the next time you log in.
+
+**In one line**: try things freely — "Reset to neutral" is your undo button. When you're done, just quit; your screen is fine.
 
 ## Screenshots
 
 | Presets | Features |
 |---|---|
 | ![Presets](docs/screenshots/en_presets.png) | ![Features](docs/screenshots/en_switches.png) |
-
-| Tone | Brightness |
-|---|---|
+| **Tone** | **Brightness** |
 | ![Tone](docs/screenshots/en_tone.png) | ![Brightness](docs/screenshots/brightness.png) |
+
+The interface is available in three languages (switch at the top right):
+
+| 中文 | 日本語 |
+|---|---|
+| ![中文](docs/screenshots/presets.png) | ![日本語](docs/screenshots/ja_presets.png) |
 
 ![App icon](docs/screenshots/app-icon.png)
 
 Other languages: [中文](README.md) · [日本語](README.ja.md)
 
-## Install
+## How to use it
 
-1. Download the latest `EyeComfort-x.x.dmg` from Releases and drag it to **Applications**
-2. If macOS warns that the app is unsigned: right-click → Open, or run
-   `xattr -dr com.apple.quarantine /Applications/EyeComfort.app`
-3. A green sun icon appears in the menu bar; click it to open the panel
+Four tabs, from simple to fine-tuning:
 
-## Usage
-
-The panel has four tabs:
-
-| Tab | What it does |
+| Tab | What it's for |
 |---|---|
-| Presets | Ready-made sets of settings — tap to apply the whole set. You can also save your own settings as a named preset |
-| Features | Four low-level switches: **on = turn that built-in feature off**. Each row shows the current result, and the bottom shows the "off X/4" progress |
-| Tone | Manual tone (off by default). When on, sliders apply instantly; if things look wrong, **Reset to neutral** restores everything in one click. Warns if BetterDisplay is running (the two would conflict) |
-| Brightness | Hardware backlight (same control as F1/F2) and software dimming |
+| **Presets** | Ready-made sets of settings — tap to apply the whole set. Once you like your own tuning, name it and save it to switch back anytime |
+| **Features** | Four switches: **on = turn that built-in processing off**. Each row tells you the current result, and the bottom tracks "off X/4" |
+| **Tone** | Manual colour tuning (off by default). When on, sliders apply instantly; if things look off, **Reset to neutral** restores everything |
+| **Brightness** | Screen brightness; if the lowest hardware level is still too bright, use "Dim further" to go lower |
 
-Language: pick 中文 / English / 日本語 at the top right of the panel. Applies immediately and is remembered.
+You can also switch between **中文 / English / 日本語** at the top right — it applies right away and is remembered next time.
 
-Notes:
-- All four switches default to "system default"; flip one on to turn that built-in feature off. Flip it off to restore the factory behavior.
-- **Reset to neutral** only clears color values; it never touches brightness.
-- Config is stored in `~/Library/Application Support/EyeComfort/`.
+A few tips:
+- All four switches start at "system default". Flip one on to turn that processing off; flip it back off to restore the factory behaviour. Nothing is permanent.
+- **Reset to neutral** on the Tone tab only resets colours; it never touches brightness.
+- Settings live in `~/Library/Application Support/EyeComfort/`.
 
-## Build from source
+## Build from source (for developers)
 
 Requires Xcode Command Line Tools (or Xcode).
 
@@ -70,7 +96,7 @@ open build/EyeComfort.app
 
 ## Tests
 
-`Tests/main.swift` is a self-checking test runner: it asserts on the core logic **and** exercises the real display (the screen may change briefly and is restored at the end). Quit other display tools (BetterDisplay / Stillcolor) before running it:
+`Tests/main.swift` is a self-checking test runner: it asserts on the core logic **and** exercises the real display (the screen may change briefly and is restored at the end). Quit other display tools before running it:
 
 ```bash
 swiftc -O -target arm64-apple-macos13.0 -sdk $(xcrun --show-sdk-path) \
@@ -84,21 +110,21 @@ EYECOMFORT_HOME=/tmp/ec_test /tmp/eyetests
 ## How it works
 
 - Four low-level switches: IOKit properties on the `IOMobileFramebufferAP` node (`enableDither` / `IOMFBBrightnessCompensationEnable` / `IOMFBTemperatureCompensationEnable` / `uniformity2D`)
-- Hardware brightness: private `DisplayServices` (`DisplayServicesGetBrightness / SetBrightness`), the same channel F1/F2 use
-- Tone: a self-built 3-channel 256-level lookup table (`CGSetDisplayTransferByTable`); the highlight/contrast/temperature formulas follow the curve measured from BetterDisplay
+- Brightness: private `DisplayServices` (`DisplayServicesGetBrightness / SetBrightness`)
+- Tone: a self-built 3-channel 256-level lookup table (`CGSetDisplayTransferByTable`)
 - Watcher: display-reconfiguration callback + 20-second check; re-applies when values drift or get reset
-- If the color table still holds a leftover curve from another app while **Manual tone** is off, EyeComfort restores it to identity
+- If another app left a colour curve on the display while **Manual tone** is off, EyeComfort restores the original table
 
 ## Known limitations
 
-- Only tested on Apple Silicon built-in displays; external displays are untested
-- Tone formulas are an approximation of BetterDisplay's behavior, not pixel-identical
+- Currently supports Apple-silicon (M-series) Mac laptop built-in displays only; other models and external displays are on the way
+- Tone formulas are an approximation; every panel looks a little different — trust your own eyes
 - Uses private system interfaces; future macOS releases may break them
-- Not notarized: first launch needs manual approval
+- Not notarized: first launch needs manual approval (see step 2 above)
 
 ## Acknowledgements
 
-Watcher design (display-reconfiguration callback + debounce) is inspired by [Stillcolor](https://github.com/aiaf/Stillcolor). Tuning knowledge comes from BetterDisplay.
+The watcher design (display-reconfiguration callback + debounce) is inspired by [Stillcolor](https://github.com/aiaf/Stillcolor), along with the many hands-on findings shared by the eye-comfort community.
 
 ## License
 
