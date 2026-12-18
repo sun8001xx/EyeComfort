@@ -8,7 +8,8 @@ macOS のメニューバー常駐ユーティリティ。「目に優しいス�
 
 - 目の疲れの原因になりやすい標準の表示処理をオフに（GPU ディザリング / 輝度補償 / 色温補償 / 画面の均一性補正）
 - 画面の明るさ調整。さらに暗くしたいときは「もう少し暗く」でソフトウェア的に下げられます
-- 任意の手動色調（コントラスト / 白の柔らかさ / 暖かさ・冷たさ / 青の追加 / 鮮やかさ）
+- 任意の手動色調（コントラスト / 白の柔らかさ / 暖かさ・冷たさ / 青の追加）
+- 鮮やかさ（本物の彩度調整・常時有効）
 - ログイン時に自動復元。システムに設定をリセットされても、そっと元に戻します
 - 完全ローカル動作：通信なし、データ収集なし
 
@@ -18,7 +19,7 @@ macOS のメニューバー常駐ユーティリティ。「目に優しいス�
 
 **インストーラーを直接ダウンロード（おすすめ）：**
 
-👉 **[EyeComfort 1.5 をダウンロード（.dmg）](https://github.com/sun8001xx/EyeComfort/releases/latest)**
+👉 **[EyeComfort 1.6 をダウンロード（.dmg）](https://github.com/sun8001xx/EyeComfort/releases/latest)**
 
 [すべてのリリース](https://github.com/sun8001xx/EyeComfort/releases) から好きなバージョンを選ぶこともできます。
 
@@ -88,7 +89,7 @@ for arch in arm64 x86_64; do
   swiftc -O -target $arch-apple-macos12.0 -sdk $(xcrun --show-sdk-path) \
     -o /tmp/EyeComfort.$arch Sources/*.swift \
     -framework SwiftUI -framework AppKit -framework IOKit \
-    -framework CoreGraphics -framework CoreFoundation
+    -framework CoreGraphics -framework CoreFoundation -framework QuartzCore -framework UserNotifications
 done
 lipo -create /tmp/EyeComfort.arm64 /tmp/EyeComfort.x86_64 \
   -output build/EyeComfort.app/Contents/MacOS/EyeComfort
@@ -106,8 +107,8 @@ open build/EyeComfort.app
 swiftc -O -target arm64-apple-macos12.0 -sdk $(xcrun --show-sdk-path) \
   -o /tmp/eyetests Tests/main.swift \
   Sources/Brightness.swift Sources/Controller.swift Sources/Framebuffer.swift \
-  Sources/LaunchAgent.swift Sources/Models.swift Sources/Store.swift Sources/ToneLUT.swift Sources/L10n.swift \
-  -framework SwiftUI -framework AppKit -framework IOKit -framework CoreGraphics -framework CoreFoundation
+  Sources/LaunchAgent.swift Sources/Models.swift Sources/Store.swift Sources/ToneLUT.swift Sources/L10n.swift Sources/ColorOverlay.swift \
+  -framework SwiftUI -framework AppKit -framework IOKit -framework CoreGraphics -framework CoreFoundation -framework QuartzCore -framework UserNotifications
 EYECOMFORT_HOME=/tmp/ec_test /tmp/eyetests
 ```
 
@@ -117,11 +118,14 @@ EYECOMFORT_HOME=/tmp/ec_test /tmp/eyetests
 - 明るさ：プライベート `DisplayServices`（`DisplayServicesGetBrightness / SetBrightness`）
 - 色調：独自の 3 チャンネル 256 階調ルックアップテーブル（`CGSetDisplayTransferByTable`）
 - 監視：ディスプレイ再設定コールバック ＋ 20 秒ごとのチェック。値がずれたりリセットされたら再適用
+- 白黒リーディング（実験的）と鮮やかさ：ルックアップテーブルではなく、コンポジタのフィルター層（`CABackdropLayer` + `colorSaturate`）で本当に無彩色化／彩度アップします（明るさは変わりません）。画面スリープ・ロック・スペース切替のあと macOS がこのフィルターを黙って外すことがあるため「実験的・不安定」と表示しています。カラーに戻ったらスイッチを入れ直してください
+- 鮮やかさは「色調」タブ上部の独立カードにあり、「手動色調」がオフでも常に有効です
 - 「手動色調」がオフのとき、他のアプリが残した色カーブがあれば元の状態に戻します
 
 ## 既知の制限
 
 - UI・明るさ・色調・アイケア+ は macOS 12 以降（Intel／Apple シリコン両対応のユニバーサルバイナリ）。4 つの下層表示スイッチは現在 Apple シリコン内蔵ディスプレイのみ有効で、Intel 機では案内を表示し、その他は通常どおり使えます
+- ⚠️ **白黒リーディングは実験的機能で、まだ不安定です**：画面スリープ、ロック、スペース切替のあとカラーに戻ることがあります。その場合はスイッチを入れ直してください（引き続き改善中です）
 - 外付けディスプレイは順次対応中
 - 色調の式は近似です。パネルによって見え方が少し違うので、ご自身の目を基準に調整してください
 - プライベートなシステム API を使用しているため、将来の macOS で動かなくなる可能性があります

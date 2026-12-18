@@ -1,5 +1,6 @@
 import Foundation
 import CoreGraphics
+import AppKit
 
 /// 把一套设置真正套到屏幕上的入口；顺序固定：开关 → 色调表 → 亮度（改色彩/开关会重置亮度，必须最后写）。
 enum Applier {
@@ -12,6 +13,8 @@ enum Applier {
                           offTempComp: r.offTempComp,
                           offUniformity: r.offUniformity)
         if r.lutActive { ToneLUT.apply(r) } else { ToneLUT.reset() }
+        // 真·饱和度 / 真·黑白：合成器滤镜覆盖层（1.0 = 关）
+        ColorOverlay.shared.apply(saturation: r.overlaySaturation)
         // 硬件亮度不低于 PWM 下限；差额由查找表里的软件调暗补足
         DisplayBrightness.set(r.effectiveHardware)
         return true
@@ -38,9 +41,30 @@ final class Watcher: ObservableObject {
         }
     }
 
+    private var wakeObservers: [NSObjectProtocol] = []
+    private var pendingWake: DispatchWorkItem?
+
     func start() {
         guard timer == nil else { return }
         CGDisplayRegisterReconfigurationCallback(Watcher.callback, nil)
+        // 睡眠 / 锁屏会把合成器滤镜弄失效（属性还在、窗口还可见，但系统不再应用它）：
+        // 收到就先打标记，醒来 / 解锁后立刻重建一次；不要每次巡检都重建（会闪一下彩色）。
+        let nc = NSWorkspace.shared.notificationCenter
+        let sleepNames: [NSNotification.Name] = [NSWorkspace.willSleepNotification,
+                                                 NSWorkspace.sessionDidResignActiveNotification]
+        for n in sleepNames {
+            wakeObservers.append(nc.addObserver(forName: n, object: nil, queue: OperationQueue.main) { _ in
+                ColorOverlay.shared.markStale()
+            })
+        }
+        let wakeNames: [NSNotification.Name] = [NSWorkspace.didWakeNotification,
+                                                NSWorkspace.screensDidWakeNotification,
+                                                NSWorkspace.sessionDidBecomeActiveNotification]
+        for n in wakeNames {
+            wakeObservers.append(nc.addObserver(forName: n, object: nil, queue: OperationQueue.main) { [weak self] _ in
+                self?.coalescedReapply()
+            })
+        }
         timer = Timer.scheduledTimer(withTimeInterval: pollInterval, repeats: true) { [weak self] _ in
             self?.reapplyIfDrifted()
         }
@@ -49,8 +73,30 @@ final class Watcher: ObservableObject {
 
     func stop() {
         CGDisplayRemoveReconfigurationCallback(Watcher.callback, nil)
+        for o in wakeObservers { NSWorkspace.shared.notificationCenter.removeObserver(o) }
+        wakeObservers.removeAll()
+        pendingWake?.cancel()
         timer?.invalidate(); timer = nil
         running = false
+    }
+
+    /// 唤醒类通知常连发多条：合并后在 0.4 / 2.0 秒各重建一次（唤醒瞬间显示器可能还没回来）
+    private func coalescedReapply() {
+        pendingWake?.cancel()
+        let w = DispatchWorkItem { [weak self] in
+            guard let self = self else { return }
+            self.reapplyAfterWake()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
+                self?.reapplyAfterWake()
+            }
+        }
+        pendingWake = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: w)
+    }
+
+    private func reapplyAfterWake() {
+        ColorOverlay.shared.refresh()
+        Applier.apply(Store.shared.settings)
     }
 
     private func scheduleReapply() {
@@ -81,6 +127,19 @@ final class Watcher: ObservableObject {
                       (st["uniformity2D"] == true && s.offUniformity)
         // 定时护眼跨入/跨出夜间时段 → 需要重新套用
         if lastNightActive != nightActive { drifted = true; lastNightActive = nightActive }
+        // 合成器滤镜覆盖层被系统摘掉（睡眠唤醒/锁屏/切换用户/显示器重配置）→ 重新挂上。
+        // 注意：系统会把滤镜摘掉但窗口本身还「可见」，光看 isVisible 判断不出失效，所以只要开着就定期重挂一次。
+        let wantSat = r.overlaySaturation
+        if abs(wantSat - 1.0) > 0.001 {
+            if !ColorOverlay.shared.activeVisible || abs(ColorOverlay.shared.currentSaturation - wantSat) > 0.001 {
+                ColorOverlay.shared.apply(saturation: wantSat)
+            } else if ColorOverlay.shared.needsRefresh {
+                // 睡过/锁过屏：只重建这一次，之后不再重复重建（避免画面每 20 秒闪一下）
+                ColorOverlay.shared.refresh()
+            }
+        } else if ColorOverlay.shared.activeVisible {
+            ColorOverlay.shared.clear()
+        }
         // 色调查找表被系统重置（睡眠唤醒/显示器重配置/别的软件改了）→ 发现离目标就重写
         if r.lutActive, let rb = ToneLUT.readback() {
             let want = ToneLUT.table(r)

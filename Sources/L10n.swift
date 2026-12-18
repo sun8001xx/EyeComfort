@@ -156,10 +156,12 @@ extension Lang {
             ("Adjusts blue only. If whites look reddish or pinkish, nudge right; too far turns bluish and cold. Set direction with Warm/cool first, then fine-tune here.",
              "青だけを個別に調整。白が赤・ピンクっぽいときは右へ。上げすぎると青く冷たくなります。まず「暖かさ・冷たさ」で方向を決め、ここで微調整。"),
         "鲜艳度（饱和度）": ("Vividness (saturation)", "鮮やかさ（彩度）"),
-        "往左：颜色更素更淡　往右：更艳": ("Left: plainer, fainter · Right: more vivid", "左：落ち着いた淡い色　右：鮮やか"),
-        "1.0 = 原样。往左拉颜色变淡，“素”一点眼睛没那么累；往右更鲜艳，但也更容易刺眼。":
-            ("1.0 = unchanged. Left makes colors plainer and easier on the eyes; right is more vivid but harsher.",
-             "1.0＝変更なし。左で色が淡くなり目が疲れにくく、右で鮮やかですが眩しくなります。"),
+        "鲜艳度（随时生效）": ("Vividness (always on)", "鮮やかさ（常時有効）"),
+        "真去色 / 加艳，不改变明暗": ("True desaturation / boost, brightness unchanged", "本当の彩度調整（明るさはそのまま）"),
+        "往左：颜色更素（0 = 全黑白）　往右：更艳（1.0 = 原样）": ("Left: calmer, down to true black & white at 0 · Right: more vivid (1.0 = original)", "左：落ち着いた色（0 で完全な白黒）　右：より鮮やか（1.0 で元のまま）"),
+        "真的增减颜色浓淡：往左越素、0 就是整屏黑白；往右更艳。1.0 = 原样，不改变明暗，所以不会泛白。":
+            ("Truly adds or removes color: slide left for calmer tones — 0 makes the whole screen black & white; right for more vivid. 1.0 = unchanged; brightness stays the same, so it never washes out.",
+             "色の濃さを本当に増減します：左で落ち着き、0 で画面全体が白黒。右でより鮮やか。1.0＝変更なし。明るさは変えないので白っぽくなりません。"),
         "暗部提亮": ("Lift shadows", "暗部を持ち上げる"),
         "往右：黑色变亮发灰　一般保持 0 不动": ("Right: blacks turn lighter/gray · usually keep 0", "右：黒が明るく灰色に　通常は0のまま"),
         "把暗部和黑色提亮，等于加一层灰光。除非觉得暗处细节看不清，否则不要动。":
@@ -200,9 +202,11 @@ extension Lang {
         "现在硬件背光 %@，软件调暗 %@": ("Now: hardware %@, software dim %@", "現在：ハードウェア %@、ソフトウェア調光 %@"),
         "阅读模式": ("Reading modes", "リーディングモード"),
         "想更安静地看长文时用": ("For calmer long-form reading", "長文を落ち着いて読むときに"),
-        "灰度外观（黑白阅读）": ("Grayscale appearance", "グレースケール表示"),
-        "整屏变黑白，长文阅读更不刺眼": ("Whole screen in black & white — gentler for long reads", "画面全体を白黒に。長文でも目に優しい"),
-        "把屏幕变成黑白。适合看长文、写稿；颜色不敏感时可以只留灰度。": ("Turns the screen black & white. Good for long documents and writing; leave grayscale on when you don't need color.", "画面を白黒にします。長文や執筆向け。色が必要ないときはグレースケールだけでも。"),
+        "黑白阅读（真去色）· 实验": ("Black & white reading (true desaturation) · experimental", "白黒リーディング（本当のグレースケール）· 実験的"),
+        "⚠️ 还不稳定：可能过一会儿自动恢复彩色，重新打开开关即可；长文阅读更不刺眼": ("⚠️ Still unstable: it may switch back to colour after a while — just flip the switch on again. Gentler for long reads.", "⚠️ まだ不安定：しばらくするとカラーに戻ることがあります。その場合はスイッチを入れ直してください。長文でも目に優しい"),
+        "把屏幕真正变成黑白（合成器滤镜去色，不是把画面压灰）。适合看长文、写稿；也可以在「色调」页把鲜艳度拉到最左达到同样效果。⚠️ 这个功能还在优化中：屏幕休眠、锁屏或系统切换界面后，有可能自动恢复成彩色，需要再点一下开关。":
+            ("Truly turns the screen black & white (compositor desaturation, not a gray wash). Good for long documents and writing; dragging Vividness all the way left in the Tone tab does the same. ⚠️ This feature is still being improved: after display sleep, locking the screen or switching system spaces it may switch back to colour — flip the switch on again.",
+             "画面を本当に白黒にします（合成レイヤーによる彩度ゼロ。灰色に薄めるのではありません）。長文や執筆向け。「色調」タブで鮮やかさを一番左にしても同じです。⚠️ この機能はまだ調整中です：画面スリープ、ロック、システムの画面切替後にカラーへ戻ることがあります。その場合はスイッチを入れ直してください。"),
         "低色阶（减少色阶）": ("Low color levels (reduce levels)", "低階調（階調を減らす）"),
         "阶": (" levels", " 階"),
         "色阶越少画面越“素”；0 = 关闭": ("Fewer levels = plainer look; 0 = off", "階調が少ないほど控えめな見た目に。0＝オフ"),
@@ -226,6 +230,21 @@ extension Lang {
         "分钟": (" min", " 分"),
         "一般 20 分钟比较合适": ("20 minutes is a common choice", "20 分が一般的です"),
         "护眼的几个常见问题里，PWM 频闪、时间抖动和硬件亮度锁在一起：把「最低硬件亮度（PWM 下限）」设成 30%～40%，再想往暗里调就交给「软件压暗」去压画面像素。": ("Among common eye-care issues, PWM flicker, temporal dithering and hardware brightness are linked: set Minimum hardware brightness (PWM floor) to 30–40%, and dim further with software dimming instead.", "目の疲れの原因として PWM フリッカー・時間ディザリング・ハードウェア輝度は結びついています。「最小ハードウェア輝度（PWM 下限）」を 30〜40% にし、それ以上暗くしたいときは「ソフトウェア調光」で画素を暗くします。"),
+        "向右提高：背光保底越足、越不容易频闪，暗度靠软件压\n向左降低：背光可以降得更低、省电；低亮度时频闪风险回升":
+            ("Slide right: higher backlight floor — safer from flicker; dimness is handled in software.\nSlide left: backlight can go lower and save power, but flicker risk returns at low brightness.",
+             "右へ：バックライトの下限が上がるほどフリッカーが出にくくなり、暗さはソフトウェアで補います。\n左へ：バックライトをより低くでき省電力ですが、低輝度でフリッカーのリスクが戻ります。"),
+        "向右：色阶越少、画面越素、越不刺眼\n向左：色阶越多、过渡越细腻；到 0 = 关闭":
+            ("Slide right: fewer levels, plainer and gentler picture.\nSlide left: more levels, smoother gradients; 0 = off.",
+             "右へ：階調が少ないほど画面が素朴で目に優しくなります。\n左へ：階調が増えてグラデーションが滑らかに。0 でオフ。"),
+        "向右：夜间更亮、看得清\n向左：夜间更暗、更不刺眼（亮度 = 当前亮度 × 这个比例）":
+            ("Slide right: brighter at night, easier to see.\nSlide left: dimmer at night, gentler on the eyes (brightness = current × this ratio).",
+             "右へ：夜間が明るく見やすくなります。\n左へ：夜間が暗く、目に優しくなります（明るさ＝現在の明るさ×この比率）。"),
+        "向右：夜间更暖更黄、蓝光更少\n向左：夜间更接近白天的颜色":
+            ("Slide right: warmer and yellower at night, less blue light.\nSlide left: closer to daytime colours at night.",
+             "右へ：夜間がより暖かく黄色っぽくなり、ブルーライトが減ります。\n左へ：夜間も昼に近い色になります。"),
+        "向右：间隔更长、提醒更少\n向左：提醒更频繁（一般 20 分钟比较合适）":
+            ("Slide right: longer interval, fewer reminders.\nSlide left: more frequent reminders (20 minutes is a common choice).",
+             "右へ：間隔が長く、通知が減ります。\n左へ：通知が増えます（20 分が一般的です）。"),
         "只压画面亮度、不降硬件背光：低亮度想避开 PWM 频闪时最有用": ("Dims the image only without lowering the backlight — best when avoiding PWM flicker at low brightness", "ハードウェア輝度を下げずに画面だけ暗くします。低輝度の PWM フリッカーを避けたいときに有効"),
         "实际观感 = 硬件背光 × 软件调暗。软件调暗改的是画面像素，适合不想再压硬件背光的时候用。": ("Perceived brightness = hardware × software dim. Software dim changes pixels only — use it when you don't want to push the backlight lower.", "体感の明るさ＝ハードウェア輝度×ソフトウェア調光。ソフトウェア調光は画素だけを変えるので、バックライトを下げたくないときに。"),
         "休息一下眼睛": ("Take a quick eye break", "目を少し休めましょう"),
@@ -243,12 +262,27 @@ extension Lang {
         "新增「护眼加强」：PWM 频闪保护（最低硬件亮度 + 软件补压）、灰度/低色阶阅读、定时护眼（夜间自动变暖变暗）、用眼休息提醒（20-20-20）。":
             ("Added Eye care+: PWM flicker guard (minimum hardware brightness + software dimming), grayscale / low color levels, scheduled night warming and dimming, eye-break reminders (20-20-20).",
              "「アイケア+」を追加：PWM 対策（最小ハードウェア輝度＋ソフトウェア補完）、グレースケール／低階調表示、夜間自動暖色・減光、目の休憩リマインダー（20-20-20）。"),
-        "最低硬件亮度（PWM 下限）：硬件背光不低于设定值，再往暗里调就自动改用软件调暗；实测设 40% 后硬件背光停在 40%，画面仍能继续变暗。":
-            ("Minimum hardware brightness (PWM floor): hardware stays at or above the set value; dimming further switches to software dimming. Tested: at 40% the hardware stops at 40% while the image keeps getting darker.",
-             "最小ハードウェア輝度（PWM 下限）：ハードウェア輝度は設定値を下回らず、それ以上暗くするときは自動でソフトウェア調光に切替。実測：40% に設定するとハードウェアは 40% で止まり、画面はさらに暗くできます。"),
         "兼容性说明：界面与亮度/色调/护眼功能支持 macOS 12 及以上（Intel 与 Apple 芯片通用）；四个底层显示开关仅在 Apple 芯片 Mac 内置屏上可用，Intel 机型会给出提示、其余功能照常。":
             ("Compatibility: the UI, brightness, tone and eye-care features work on macOS 12 and later (Intel and Apple silicon). The four low-level display switches are only available on Apple-silicon built-in displays; on Intel Macs the app tells you so and everything else still works.",
              "対応環境：UI・明るさ・色調・アイケア機能は macOS 12 以降（Intel と Apple シリコン両対応）。4つの下層表示スイッチは Apple シリコン内蔵ディスプレイのみで有効で、Intel 機ではその旨を表示し、その他の機能はそのまま使えます。"),
+        "「黑白阅读」改为合成器滤镜真去色：整屏真的变黑白（鲜艳度拉到 0 也是同一条通道，真去色、不再泛白）。⚠️ 说明：这个功能目前还是实验性的——屏幕休眠、锁屏或系统切换界面后，有可能自动恢复成彩色，再点一下开关即可（我们仍在继续优化）。":
+            ("Black & white reading now desaturates through the compositor filter, so the whole screen really turns black & white (Vividness at 0 uses the same path — true desaturation, no gray wash). ⚠️ Note: this feature is still experimental — after display sleep, locking the screen or switching spaces it may switch back to colour. Flip the switch on again; we are still improving it.",
+             "「白黒リーディング」をコンポジタフィルターによる本物の無彩色化に変更：画面全体が本当に白黒になります（鮮やかさ 0 も同じ経路で、灰色に薄めるのではなく本当に無彩色化します）。⚠️ この機能はまだ実験的です：画面スリープ、ロック、画面切替後にカラーへ戻ることがあります。その場合はスイッチを入れ直してください（引き続き改善中です）。"),
+        "修复「鲜艳度（饱和度）」只是泛白的问题：旧公式把白色也往下压，看起来发灰。现在真的增减颜色浓淡：0 = 全黑白，1.0 = 原样，越大越艳，不改变明暗。":
+            ("Fixed Vividness (saturation) only washing the picture out: the old formula pulled white down too, so it looked gray. It now really scales colour: 0 = full black & white, 1.0 = original, higher = more vivid, with brightness unchanged.",
+             "「鮮やかさ（彩度）」が白っぽくなるだけだった問題を修正：以前の式は白も下げるため灰色に見えました。今は色の濃さを本当に増減します：0＝完全な白黒、1.0＝元のまま、大きいほど鮮やか。明るさは変わりません。"),
+        "鲜艳度滑块挪到「色调」页顶部单独一张卡片，不打开「手动调色调」开关也随时生效。":
+            ("The Vividness slider moved to its own card at the top of the Tone tab and works any time, even with Manual tone switched off.",
+             "「鮮やかさ」スライダーを「色調」タブ上部の独立カードに移し、「手動色調」スイッチを入れなくてもいつでも効くようにしました。"),
+        "黑白阅读 / 鲜艳度在屏幕休眠、锁屏再回来后会失效（系统会悄悄撤掉合成器滤镜）：已加唤醒、解锁自动重建，但目前仍不稳定，偶尔仍会恢复彩色——遇到时重新点一下开关即可。":
+            ("Black & white / Vividness could stop working after display sleep or locking the screen (macOS silently drops the compositor filter). Automatic rebuild on wake/unlock was added, but it is still not fully stable and may occasionally go back to colour — flip the switch on again if that happens.",
+             "白黒リーディング／鮮やかさが画面スリープやロック後に効かなくなる問題（macOS がコンポジタフィルターを黙って外す）に対し、スリープ解除・ロック解除時の自動再構築を追加しましたが、まだ完全には安定しておらず、まれにカラーに戻ることがあります。その場合はスイッチを入れ直してください。"),
+        "护眼加强页所有滑块（PWM 下限 / 低色阶 / 夜间亮度 / 夜间变暖 / 提醒间隔）补上「向左 / 向右」各有什么用的说明（中 / 英 / 日三语）。":
+            ("Every slider on the Eye care+ tab (PWM floor / low colour levels / night brightness / night warmth / reminder interval) now explains what sliding left and right does (in Chinese, English and Japanese).",
+             "アイケア+タブの全スライダー（PWM 下限／低階調／夜間の明るさ／夜間の暖色量／リマインダー間隔）に「左／右へ動かすとどうなるか」の説明を追加しました（中・英・日の3言語）。"),
+        "修复上一版启动即闪退的问题（翻译表里同一条文案写了两遍，切到非中文语言时一查表就崩）。":
+            ("Fixed the crash on launch in the previous release (one string appeared twice in the translation table, so switching to a non-Chinese language crashed immediately).",
+             "前回リリースで起動直後にクラッシュする問題を修正（翻訳表に同じ文言が2回入っており、中国語以外に切り替えると直後に落ちていました）。"),
         // 版本说明正文
         "新增语言切换（中文 / English / 日本語）：面板右上角选择，立即生效并记住你的选择。":
             ("Language switch added (中文 / English / 日本語): pick it at the top right; applies immediately and is remembered.",

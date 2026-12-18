@@ -15,7 +15,7 @@ struct EyeSettings: Codable, Equatable {
     // ---- 护眼（对应 BetterDisplay 的 PWM 下限 / 调暗至全黑 / 低色阶 / 定时 / 休息提醒）----
     var pwmFloor: Double = 0.0              // 0...0.6 最低硬件亮度下限（防 PWM 频闪）；0 = 关闭
     var quantizeLevels: Int = 0             // 0 = 关闭；2...32 = 色阶数（低色阶阅读）
-    var grayscale: Bool = false            // 灰度外观（黑白阅读）
+    var grayscale: Bool = false            // 黑白阅读（合成器滤镜 饱和度=0 实现，真黑白）
     var nightOn: Bool = false               // 定时护眼（夜间自动变暖 + 降亮度）
     var nightStartHour: Int = 22            // 0...23
     var nightEndHour: Int = 7               // 0...23
@@ -35,7 +35,7 @@ struct EyeSettings: Codable, Equatable {
     var bGamma: Double = 0.05         // -0.8...0.8 蓝通道，正值加蓝
     var rGamma: Double = 0.0
     var gGamma: Double = 0.0
-    var saturation: Double = 0.95     // 0...2  1=正常
+    var saturation: Double = 0.95     // 0...1.5  1=正常；<1 更素（0=全黑白），>1 更艳（合成器滤镜真饱和度）
     var filterShadow: Double = 0.0    // 0...1  暗部（调高=加灰）
 
     /// 实际写入硬件的亮度：目标低于 PWM 下限时按 下限 输出（防止低亮度触发 PWM 频闪）
@@ -51,7 +51,10 @@ struct EyeSettings: Codable, Equatable {
     /// 软件调暗总系数 = 手动软件调暗 × 下限保护
     var effectiveDim: Double { min(1.0, max(0.0, softwareDim * floorDimFactor)) }
     /// 是否需要写查找表（色调开 / 软件调暗 / 低色阶 任一生效）
-    var lutActive: Bool { toneEngineOn || effectiveDim < 0.999 || quantizeLevels > 0 || grayscale }
+    var lutActive: Bool { toneEngineOn || effectiveDim < 0.999 || quantizeLevels > 0 }
+
+    /// 合成器滤镜层要用的饱和度：灰度开关优先（0 = 真黑白），否则取「鲜艳度」滑块（1 = 原样）
+    var overlaySaturation: Double { grayscale ? 0.0 : saturation }
 
     /// 当前时刻是否在夜间时段内（支持跨零点，如 22→7）
     func inNightWindow(_ date: Date, calendar: Calendar = .current) -> Bool {
@@ -218,8 +221,8 @@ enum ParamDoc {
          "往右：加的蓝色更多，中和白底发红/发粉",
          "单独调蓝色。白底看着发红、发粉，就往右拉一点；拉太多会发蓝发冷。建议先用「冷暖」定大方向，再用这个精修。"),
         ("saturation", "鲜艳度（饱和度）",
-         "往左：颜色更素更淡　往右：更艳",
-         "1.0 = 原样。往左拉颜色变淡，“素”一点眼睛没那么累；往右更鲜艳，但也更容易刺眼。"),
+         "往左：颜色更素（0 = 全黑白）　往右：更艳（1.0 = 原样）",
+         "真的增减颜色浓淡：往左越素、0 就是整屏黑白；往右更艳。1.0 = 原样，不改变明暗，所以不会泛白。"),
         ("filterShadow", "暗部提亮",
          "往右：黑色变亮发灰　一般保持 0 不动",
          "把暗部和黑色提亮，等于加一层灰光。除非觉得暗处细节看不清，否则不要动。"),

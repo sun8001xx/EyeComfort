@@ -81,15 +81,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.accessory)
         statusBar = StatusBarController()
         Applier.apply(Store.shared.settings)
-        // 色调开关关着时，顺手把屏幕色彩表还原成原样：以前开过别人软件（或旧版 EyeComfort）留下的残留曲线会被清掉，
-        // 保证“没开色调 = 屏幕语义是原样”，避免开关写着关、屏幕还带着曲线。
-        if !Store.shared.settings.toneEngineOn { ToneLUT.reset() }
+        // 查找表不该被改时（色调关、无软件压暗、无 PWM 补压、无灰度/低色阶），把屏幕色彩表还原成原样：
+        // 以前开过别人软件（或旧版 EyeComfort）留下的残留曲线会被清掉。
+        // 注意：PWM 频闪保护靠查找表做软件补压，此时 toneEngineOn 虽为 false 但 lutActive=true，绝不能清掉。
+        if !Store.shared.settings.lutActive { ToneLUT.reset() }
         Watcher.shared.start()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        // 退出时如果色调开关是关着的，确保屏幕色彩表不留任何改动
-        if !Store.shared.settings.toneEngineOn { ToneLUT.reset() }
+        // 退出即还原：合成器滤色覆盖层收起，查找表在本来不该被改时清回原样
+        ColorOverlay.shared.clear()
+        if !Store.shared.settings.lutActive { ToneLUT.reset() }
     }
 }
 

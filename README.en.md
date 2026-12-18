@@ -8,7 +8,7 @@ The longer we stare at a screen, the more tired our eyes get. Some of that comes
 
 - Turn off built-in display processing that tires some eyes (GPU dithering / brightness compensation / colour temperature compensation / uniformity)
 - Adjust screen brightness, and dim further in software when you need to
-- Optional manual tone controls (contrast / white softness / warm–cool / add blue / vividness)
+- Optional manual tone controls (contrast / white softness / warm–cool / add blue / vividness — true saturation, always on)
 - Auto-restore at login; if the system resets your settings, EyeComfort quietly puts them back
 - 100% local: no network, no telemetry, no accounts
 
@@ -18,7 +18,7 @@ The longer we stare at a screen, the more tired our eyes get. Some of that comes
 
 **Grab the installer directly (recommended):**
 
-👉 **[Download EyeComfort 1.5 (.dmg)](https://github.com/sun8001xx/EyeComfort/releases/latest)**
+👉 **[Download EyeComfort 1.6 (.dmg)](https://github.com/sun8001xx/EyeComfort/releases/latest)**
 
 Or browse [all releases](https://github.com/sun8001xx/EyeComfort/releases) and pick a version.
 
@@ -70,7 +70,7 @@ Five tabs, from simple to fine-tuning:
 | **Features** | Four switches: **on = turn that built-in processing off**. Each row tells you the current result, and the bottom tracks "off X/4" |
 | **Tone** | Manual colour tuning (off by default). When on, sliders apply instantly; if things look off, **Reset to neutral** restores everything |
 | **Brightness** | Screen brightness; if the lowest hardware level is still too bright, use "Dim further" (software dimming) to go lower — all the way to black |
-| **Eye care+** | PWM flicker guard (minimum hardware brightness floor + software dimming), grayscale / low-color-level reading, scheduled night warming & dimming, eye-break reminders |
+| **Eye care+** | PWM flicker guard (minimum hardware brightness floor + software dimming), Black & white reading (experimental — see the note below) / low-color-level reading, scheduled night warming & dimming, eye-break reminders |
 
 You can also switch between **中文 / English / 日本語** at the top right — it applies right away and is remembered next time.
 
@@ -90,7 +90,7 @@ for arch in arm64 x86_64; do
   swiftc -O -target $arch-apple-macos12.0 -sdk $(xcrun --show-sdk-path) \
     -o /tmp/EyeComfort.$arch Sources/*.swift \
     -framework SwiftUI -framework AppKit -framework IOKit \
-    -framework CoreGraphics -framework CoreFoundation
+    -framework CoreGraphics -framework CoreFoundation -framework QuartzCore -framework UserNotifications
 done
 lipo -create /tmp/EyeComfort.arm64 /tmp/EyeComfort.x86_64 \
   -output build/EyeComfort.app/Contents/MacOS/EyeComfort
@@ -108,8 +108,8 @@ open build/EyeComfort.app
 swiftc -O -target arm64-apple-macos12.0 -sdk $(xcrun --show-sdk-path) \
   -o /tmp/eyetests Tests/main.swift \
   Sources/Brightness.swift Sources/Controller.swift Sources/Framebuffer.swift \
-  Sources/LaunchAgent.swift Sources/Models.swift Sources/Store.swift Sources/ToneLUT.swift Sources/L10n.swift \
-  -framework SwiftUI -framework AppKit -framework IOKit -framework CoreGraphics -framework CoreFoundation
+  Sources/LaunchAgent.swift Sources/Models.swift Sources/Store.swift Sources/ToneLUT.swift Sources/L10n.swift Sources/ColorOverlay.swift \
+  -framework SwiftUI -framework AppKit -framework IOKit -framework CoreGraphics -framework CoreFoundation -framework QuartzCore -framework UserNotifications
 EYECOMFORT_HOME=/tmp/ec_test /tmp/eyetests
 ```
 
@@ -119,6 +119,8 @@ EYECOMFORT_HOME=/tmp/ec_test /tmp/eyetests
 - Brightness: private `DisplayServices` (`DisplayServicesGetBrightness / SetBrightness`)
 - Tone: a self-built 3-channel 256-level lookup table (`CGSetDisplayTransferByTable`)
 - Watcher: display-reconfiguration callback + 20-second check; re-applies when values drift or get reset
+- Black & white reading (experimental) and Vividness: compositor filter layer (`CABackdropLayer` + `colorSaturate`) instead of the lookup table, so colours are truly desaturated / boosted without changing brightness. macOS may silently drop this filter after display sleep, lock or space switch — hence the "experimental / not yet stable" label; flip the switch on again if it goes back to colour
+- Vividness sits in its own card at the top of the Tone tab and works even when Manual tone is off
 - If another app left a colour curve on the display while **Manual tone** is off, EyeComfort restores the original table
 
 ## Known limitations
@@ -126,6 +128,7 @@ EYECOMFORT_HOME=/tmp/ec_test /tmp/eyetests
 - UI, brightness, tone and Eye care+ work on macOS 12+ (universal binary for Intel and Apple silicon); the four low-level display switches are currently only available on Apple-silicon built-in displays — Intel Macs see a note and everything else still works
 - External displays are still being adapted
 - Tone formulas are an approximation; every panel looks a little different — trust your own eyes
+- ⚠️ **Black & white reading is experimental and not yet stable**: after display sleep, locking the screen or switching spaces it may switch back to colour. Just flip the switch on again (we are still improving it)
 - Uses private system interfaces; future macOS releases may break them
 - Not notarized: first launch needs manual approval (see step 2 above)
 

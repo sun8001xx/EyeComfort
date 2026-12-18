@@ -16,8 +16,7 @@ enum ToneLUT {
         let levels = max(0, s.quantizeLevels)     // 0 = 不量化
         for i in 0..<size {
             let x = Double(i) / Double(size - 1)
-            let chCount = s.grayscale ? 1 : 3
-            for ch in 0..<chCount {
+            for ch in 0..<3 {
                 // 与 BetterDisplay 实测色彩表逐点对齐（见 2026-12-16 调研）：
                 // 通道层：R *= (1+temp)，G *= (1+temp*0.5)，B = x^(1+bGamma)；rGamma/gGamma 为各自增益
                 var y = x
@@ -41,8 +40,8 @@ enum ToneLUT {
                     y = y - k * exp(-d * d) * ramp
                 }
                 if s.filterShadow > 0 { y = y + s.filterShadow * (1 - y) * 0.15 }
-                // 饱和度（以 0.5 为中心缩放）
-                y = (y - 0.5) * s.saturation + 0.5
+                // 注意：饱和度 / 灰度 不再在这里做。查找表逐通道独立，没法把彩色像素变灰、
+                // 只会把白压灰（用户实测：看起来就是泛白）。现在由 ColorOverlay（合成器 colorSaturate 滤镜）负责。
                 // 软件调暗（真·软件：只改画面像素，不降硬件背光）
                 y *= dim
                 // 低色阶阅读：把连续亮度量化成 levels 个台阶
@@ -51,14 +50,10 @@ enum ToneLUT {
                     y = (y * L).rounded() / L
                 }
                 let clamped = min(1.0, max(0.0, y))
-                if s.grayscale {
-                    r[i] = CGGammaValue(clamped); g[i] = CGGammaValue(clamped); b[i] = CGGammaValue(clamped)
-                } else {
-                    switch ch {
-                    case 0: r[i] = CGGammaValue(clamped)
-                    case 1: g[i] = CGGammaValue(clamped)
-                    default: b[i] = CGGammaValue(clamped)
-                    }
+                switch ch {
+                case 0: r[i] = CGGammaValue(clamped)
+                case 1: g[i] = CGGammaValue(clamped)
+                default: b[i] = CGGammaValue(clamped)
                 }
             }
         }

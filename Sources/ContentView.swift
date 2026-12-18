@@ -543,8 +543,8 @@ struct ContentView: View {
                     }
                 }
             }
-            .onChange(of: store.settings.toneEngineOn) { on in
-                if on { Applier.apply(store.settings) } else { ToneLUT.reset() }
+            .onChange(of: store.settings.toneEngineOn) { _ in
+                Applier.apply(store.settings)
             }
 
             if store.settings.toneEngineOn {
@@ -590,6 +590,13 @@ struct ContentView: View {
                 }
             }
 
+            Card(L("鲜艳度（随时生效）"), hint: L("真去色 / 加艳，不改变明暗")) {
+                VStack(spacing: 12) {
+                    toneSlider("saturation", glyph: "◈", color: gLeaf, title: L("鲜艳度（饱和度）"),
+                               range: 0.0...1.5, value: $store.settings.saturation, fmt: { String(format: "%.2f", $0) },
+                               alwaysOn: true)
+                }
+            }
             Card(L("色彩参数"), hint: store.settings.toneEngineOn ? L("拖动立即生效") : L("现在拖动只是保存，不会改屏幕")) {
                 VStack(spacing: 12) {
                     toneSlider("contrast", glyph: "◐", color: gDeep, title: L("对比度"),
@@ -602,8 +609,6 @@ struct ContentView: View {
                                range: -0.5...0.5, value: $store.settings.temperature, fmt: { String(format: "%+.2f", $0) })
                     toneSlider("bGamma", glyph: "B", color: gMint, title: L("加蓝（去白底泛红）"),
                                range: -0.5...0.5, value: $store.settings.bGamma, fmt: { String(format: "%+.2f", $0) })
-                    toneSlider("saturation", glyph: "◈", color: gLeaf, title: L("鲜艳度（饱和度）"),
-                               range: 0.0...1.5, value: $store.settings.saturation, fmt: { String(format: "%.2f", $0) })
                     toneSlider("filterShadow", glyph: "◕", color: gDeep, title: L("暗部提亮"),
                                range: 0.0...1.0, value: $store.settings.filterShadow, fmt: { String(format: "%.2f", $0) })
                 }
@@ -613,10 +618,11 @@ struct ContentView: View {
 
     private func toneSlider(_ key: String, glyph: String, color: Color, title: String,
                             range: ClosedRange<Double>, value: Binding<Double>,
-                            fmt: @escaping (Double) -> String) -> some View {
+                            fmt: @escaping (Double) -> String, alwaysOn: Bool = false) -> some View {
         let d = ParamDoc.toneDocs.first { $0.key == key }!
         return ParamSlider(glyph: glyph, color: color, title: title, range: range, value: value,
-                           format: fmt, tip: L(d.tip), doc: L(d.detail), enabled: true, onChange: applyIfTone)
+                           format: fmt, tip: L(d.tip), doc: L(d.detail), enabled: true,
+                           onChange: alwaysOn ? applyNow : applyIfTone)
     }
 
     // MARK: 亮度
@@ -671,7 +677,7 @@ struct ContentView: View {
                     ParamSlider(glyph: "▣", color: gDeep, title: L("最低硬件亮度（PWM 下限）"), range: 0.0...0.6,
                                 value: $store.settings.pwmFloor,
                                 format: { $0 <= 0.001 ? L("关") : String(format: "%.0f%%", $0 * 100) },
-                                tip: L("硬件背光不低于这个值；再暗就用软件调暗补足，避免低亮度频闪"),
+                                tip: L("向右提高：背光保底越足、越不容易频闪，暗度靠软件压\n向左降低：背光可以降得更低、省电；低亮度时频闪风险回升"),
                                 onChange: applyNow)
                     HStack(spacing: 6) {
                         Text("·").font(.system(size: 11))
@@ -685,9 +691,9 @@ struct ContentView: View {
             }
             Card(L("阅读模式"), hint: L("想更安静地看长文时用")) {
                 VStack(spacing: 9) {
-                    ToggleRow(glyph: "◑", color: gTeal, title: L("灰度外观（黑白阅读）"),
-                              tip: L("整屏变黑白，长文阅读更不刺眼"),
-                              doc: L("把屏幕变成黑白。适合看长文、写稿；颜色不敏感时可以只留灰度。"),
+                    ToggleRow(glyph: "◑", color: gTeal, title: L("黑白阅读（真去色）· 实验"),
+                              tip: L("⚠️ 还不稳定：可能过一会儿自动恢复彩色，重新打开开关即可；长文阅读更不刺眼"),
+                              doc: L("把屏幕真正变成黑白（合成器滤镜去色，不是把画面压灰）。适合看长文、写稿；也可以在「色调」页把鲜艳度拉到最左达到同样效果。⚠️ 这个功能还在优化中：屏幕休眠、锁屏或系统切换界面后，有可能自动恢复成彩色，需要再点一下开关。"),
                               isOn: $store.settings.grayscale, onChange: applyNow)
                     Divider().opacity(0.5)
                     ParamSlider(glyph: "▤", color: gMint, title: L("低色阶（减少色阶）"), range: 0...32,
@@ -695,7 +701,7 @@ struct ContentView: View {
                                     get: { Double(store.settings.quantizeLevels) },
                                     set: { store.settings.quantizeLevels = Int($0.rounded()) }),
                                 format: { $0 < 1 ? L("关") : String(format: "%.0f 阶", $0) },
-                                tip: L("色阶越少画面越“素”；0 = 关闭"),
+                                tip: L("向右：色阶越少、画面越素、越不刺眼\n向左：色阶越多、过渡越细腻；到 0 = 关闭"),
                                 onChange: applyNow)
                 }
             }
@@ -720,12 +726,12 @@ struct ContentView: View {
                     ParamSlider(glyph: "☀", color: gLeaf, title: L("夜间亮度比例"), range: 0.3...1.0,
                                 value: $store.settings.nightDim,
                                 format: { String(format: "%.0f%%", $0 * 100) },
-                                tip: L("夜间时屏幕亮度 = 当前亮度 × 这个比例"),
+                                tip: L("向右：夜间更亮、看得清\n向左：夜间更暗、更不刺眼（亮度 = 当前亮度 × 这个比例）"),
                                 onChange: applyIfNight)
                     ParamSlider(glyph: "◐", color: brand, title: L("夜间变暖幅度"), range: 0.0...0.4,
                                 value: $store.settings.nightWarm,
                                 format: { String(format: "%+.2f", $0) },
-                                tip: L("夜间在现有色温上再加这么多暖度"),
+                                tip: L("向右：夜间更暖更黄、蓝光更少\n向左：夜间更接近白天的颜色"),
                                 onChange: applyIfNight)
                 }
             }
@@ -741,7 +747,7 @@ struct ContentView: View {
                                         get: { Double(store.settings.breakIntervalMin) },
                                         set: { store.settings.breakIntervalMin = Int($0.rounded()) }),
                                     format: { String(format: "%.0f 分钟", $0) },
-                                    tip: L("一般 20 分钟比较合适"),
+                                    tip: L("向右：间隔更长、提醒更少\n向左：提醒更频繁（一般 20 分钟比较合适）"),
                                     onChange: restartBreakTimer)
                     }
                 }
@@ -916,6 +922,14 @@ struct ReleaseNotesView: View {
     }
 
     private let notes: [Note] = [
+        Note(version: "v1.6", date: "2026-12-18", items: [
+            "「黑白阅读」改为合成器滤镜真去色：整屏真的变黑白（鲜艳度拉到 0 也是同一条通道，真去色、不再泛白）。⚠️ 说明：这个功能目前还是实验性的——屏幕休眠、锁屏或系统切换界面后，有可能自动恢复成彩色，再点一下开关即可（我们仍在继续优化）。",
+            "修复「鲜艳度（饱和度）」只是泛白的问题：旧公式把白色也往下压，看起来发灰。现在真的增减颜色浓淡：0 = 全黑白，1.0 = 原样，越大越艳，不改变明暗。",
+            "鲜艳度滑块挪到「色调」页顶部单独一张卡片，不打开「手动调色调」开关也随时生效。",
+            "黑白阅读 / 鲜艳度在屏幕休眠、锁屏再回来后会失效（系统会悄悄撤掉合成器滤镜）：已加唤醒、解锁自动重建，但目前仍不稳定，偶尔仍会恢复彩色——遇到时重新点一下开关即可。",
+            "护眼加强页所有滑块（PWM 下限 / 低色阶 / 夜间亮度 / 夜间变暖 / 提醒间隔）补上「向左 / 向右」各有什么用的说明（中 / 英 / 日三语）。",
+            "修复上一版启动即闪退的问题（翻译表里同一条文案写了两遍，切到非中文语言时一查表就崩）。",
+        ]),
         Note(version: "v1.5", date: "2026-12-18", items: [
             "新增「护眼加强」页签：把 BetterDisplay 里最常用的护眼项做成友好入口（PWM 最低硬件亮度下限、真·软件调暗可到全黑、灰度/低色阶阅读、定时夜间变暖变暗、用眼休息提醒）。",
             "「再暗一点（软件压暗）」改成真的软件调暗：只压画面像素、不再降硬件背光；可一路压到全黑。",

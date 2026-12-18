@@ -8,7 +8,9 @@
 
 - 关掉几个容易让眼睛累的系统默认显示处理（GPU 抖动 / 亮度补偿 / 色温补偿 / 屏幕均匀性）
 - 调屏幕亮度，还能再往暗里压一档
-- 可选的手动色调（对比度 / 白色柔化 / 冷暖 / 加蓝 / 鲜艳度）
+- 可选的手动色调（对比度 / 白色柔化 / 冷暖 / 加蓝）
+- 真·鲜艳度（0 = 全黑白，越大越艳，不改变明暗；随时生效）
+- 「护眼加强」：PWM 频闪保护、黑白阅读（实验）、低色阶、定时夜间变暖变暗、用眼休息提醒
 - 开机自动恢复；设置被系统重置了会自动追回来
 - 完全本地运行，不联网、不收集任何数据
 
@@ -18,7 +20,7 @@
 
 **直接下载安装包（推荐）：**
 
-👉 **[下载 EyeComfort 1.5 安装包（.dmg）](https://github.com/sun8001xx/EyeComfort/releases/latest)**
+👉 **[下载 EyeComfort 1.6 安装包（.dmg）](https://github.com/sun8001xx/EyeComfort/releases/latest)**
 
 也可以先看 [所有版本列表](https://github.com/sun8001xx/EyeComfort/releases)，再挑一版下载。
 
@@ -70,7 +72,7 @@
 | **特性** | 四个开关：**打开 = 关掉屏幕自带的那项处理**。每项下面会直接写清楚当前结果，底部显示「已关 X/4 项」 |
 | **色调** | 手动调颜色（默认关闭）。打开后拖滑块立即生效；拖乱了点「回到中性」一键恢复 |
 | **亮度** | 调屏幕亮度；亮度已经拉到最低还嫌亮，可以再用「再暗一点（软件压暗）」往下压，能一路压到全黑 |
-| **护眼加强** | PWM 频闪保护（最低硬件亮度下限 + 软件补暗）、灰度 / 低色阶阅读、定时夜间自动变暖变暗、用眼休息提醒 |
+| **护眼加强** | PWM 频闪保护（最低硬件亮度下限 + 软件补暗）、黑白阅读（实验，见下方说明）/ 低色阶阅读、定时夜间自动变暖变暗、用眼休息提醒 |
 
 右上角还能切换 **中文 / English / 日本語**，点一下立即生效，下次打开还是你选的语言。
 
@@ -90,7 +92,7 @@ for arch in arm64 x86_64; do
   swiftc -O -target $arch-apple-macos12.0 -sdk $(xcrun --show-sdk-path) \
     -o /tmp/EyeComfort.$arch Sources/*.swift \
     -framework SwiftUI -framework AppKit -framework IOKit \
-    -framework CoreGraphics -framework CoreFoundation
+    -framework CoreGraphics -framework CoreFoundation -framework QuartzCore -framework UserNotifications
 done
 lipo -create /tmp/EyeComfort.arm64 /tmp/EyeComfort.x86_64 \
   -output build/EyeComfort.app/Contents/MacOS/EyeComfort
@@ -108,15 +110,17 @@ open build/EyeComfort.app
 swiftc -O -target arm64-apple-macos12.0 -sdk $(xcrun --show-sdk-path) \
   -o /tmp/eyetests Tests/main.swift \
   Sources/Brightness.swift Sources/Controller.swift Sources/Framebuffer.swift \
-  Sources/LaunchAgent.swift Sources/Models.swift Sources/Store.swift Sources/ToneLUT.swift Sources/L10n.swift \
-  -framework SwiftUI -framework AppKit -framework IOKit -framework CoreGraphics -framework CoreFoundation
+  Sources/LaunchAgent.swift Sources/Models.swift Sources/Store.swift Sources/ToneLUT.swift Sources/L10n.swift Sources/ColorOverlay.swift \
+  -framework SwiftUI -framework AppKit -framework IOKit -framework CoreGraphics -framework CoreFoundation -framework QuartzCore -framework UserNotifications
 EYECOMFORT_HOME=/tmp/ec_test /tmp/eyetests
 ```
 
 ## 实现说明
 
 - 四个底层开关：IOKit 写 `IOMobileFramebufferAP` 节点的运行属性（`enableDither` / `IOMFBBrightnessCompensationEnable` / `IOMFBTemperatureCompensationEnable` / `uniformity2D`）；仅 Apple 芯片内置屏有这些属性，Intel 机型自动跳过并提示
-- 护眼加强：PWM 下限用 `min(硬件亮度, 下限)` 保护硬件背光、差额在查找表里做软件调暗；灰度/低色阶/定时变暖都走同一张 256 级查找表；休息提醒用 `UNUserNotificationCenter`
+- 护眼加强：PWM 下限用 `min(硬件亮度, 下限)` 保护硬件背光、差额在查找表里做软件调暗；低色阶 / 定时变暖走同一张 256 级查找表；休息提醒用 `UNUserNotificationCenter`
+- 黑白阅读（实验）与鲜艳度：不是查找表，而是合成器滤镜层（`CABackdropLayer` + `colorSaturate`），真的把彩色变黑白 / 增减颜色浓淡，不改变明暗。⚠️ 系统在屏幕休眠、锁屏或切换界面时会悄悄撤掉该滤镜，所以这个功能**目前还不稳定**：有可能过一会儿自动恢复彩色，再点一下开关即可
+- 鲜艳度滑块在「色调」页顶部单独成卡，不打开「手动调色调」开关也随时生效
 - 亮度：系统私有 `DisplayServices` 的 `DisplayServicesGetBrightness / SetBrightness`
 - 色调：自建 3 通道 256 级查找表（`CGSetDisplayTransferByTable`）
 - 看护：显示器重配置回调 + 20 秒巡检，漂移或被重置就重新套用
@@ -129,6 +133,7 @@ EYECOMFORT_HOME=/tmp/ec_test /tmp/eyetests
 - 调色公式是近似实现，不同屏幕观感会略有差别，请按自己的眼睛为准
 - 使用系统私有接口，未来 macOS 版本可能变动
 - 未做公证签名，首次打开需要手动允许（见上方安装第 2 步）
+- ⚠️ **黑白阅读目前是实验性功能、还不稳定**：屏幕休眠、锁屏、切换桌面空间后，有可能自动恢复成彩色；遇到时重新打开一次开关即可（我们还在继续优化，后续版本会改善）
 
 ## 致谢
 

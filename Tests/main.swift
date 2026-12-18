@@ -84,8 +84,13 @@ let o = EyeSettings.presetO
 let t = ToneLUT.table(o)
 check("三通道各 256 级", t.r.count == 256 && t.g.count == 256 && t.b.count == 256)
 check("输出单调不降", (0..<255).allSatisfy { t.b[$0] <= t.b[$0 + 1] + 1e-6 }, "蓝通道")
-check("高光被压：最大白 < 0.90（高光压缩 0.596 生效）", Double(t.r[255]) < 0.90,
+// 高光柔化：0.596 相比「不处理」应把高光段压低（白端 R 另乘色温 0.935，B 端另乘蓝通道增益）
+check("高光被压：白端 R < 0.95（高光柔化 + 色温生效）", Double(t.r[255]) < 0.95,
       "白端 R=\(String(format: "%.3f", t.r[255])) G=\(String(format: "%.3f", t.g[255])) B=\(String(format: "%.3f", t.b[255]))")
+var noHl = EyeSettings.presetO; noHl.filterHighlight = 1.0
+let tNoHl = ToneLUT.table(noHl)
+check("高光柔化 0.596 把高光段压得比不处理更低（G[200] 差 > 0.02）", Double(tNoHl.g[200]) - Double(t.g[200]) > 0.02,
+      "不处理 \(String(format: "%.3f", tNoHl.g[200])) → 柔化后 \(String(format: "%.3f", t.g[200]))")
 check("黑位几乎不动（饱和度 0.95 抬灰 ≈0.025）", Double(t.g[0]) < 0.03, "G(0)=\(String(format: "%.4f", t.g[0]))")
 check("蓝通道比红通道亮（色温 -0.065 去红偏冷 + bGamma +0.05）", Double(t.b[255]) >= Double(t.r[255]),
       "R255=\(String(format: "%.3f", t.r[255])) B255=\(String(format: "%.3f", t.b[255]))")
@@ -95,11 +100,15 @@ check("中间调被高光压缩影响很小（0.25 处接近原值）", abs(Doub
 var contrastS = EyeSettings.factory; contrastS.filterHighlight = 1.0; contrastS.contrast = -0.08
 let tc = ToneLUT.table(contrastS)
 check("对比度 -0.08：0.25 处被抬向中灰（抬黑显灰）", Double(tc.g[64]) > 0.25, "G=\(String(format: "%.3f", tc.g[64]))")
-// 饱和度
+// 饱和度：不进查找表（由合成器滤镜 ColorOverlay 负责）——查找表白端不能因为饱和度调低而泛灰
 var satS = EyeSettings.factory; satS.filterHighlight = 1.0; satS.saturation = 0.5
 let ts = ToneLUT.table(satS)
-check("饱和度 0.5：中灰 0.5 不变，0.9 处向 0.5 收缩", abs(Double(ts.g[128]) - 0.5) < 0.01 && Double(ts.g[230]) < 0.75,
-      "G(0.5)=\(String(format: "%.3f", ts.g[128])) G(0.9)=\(String(format: "%.3f", ts.g[230]))")
+check("饱和度 0.5 不改查找表决明白端（不泛白，改走合成器滤镜）", abs(Double(ts.g[255]) - 1.0) < 1e-6,
+      "G(255)=\(String(format: "%.3f", ts.g[255]))")
+check("饱和度映射到合成器滤镜：0.5→0.5、灰度→0、默认 1.0→不启用",
+      abs(satS.overlaySaturation - 0.5) < 1e-9 &&
+      EyeSettings.factory.overlaySaturation == 1.0 &&
+      { var g = EyeSettings.factory; g.grayscale = true; return g.overlaySaturation == 0.0 }())
 
 // ---------------- 4. 查找表写入 + 读回 ----------------
 print("\n== 4. 查找表写入屏幕（ToneLUT.apply）+ 读回 ==")
@@ -258,17 +267,30 @@ check("低色阶 5 档：查找表只剩 5 个不同取值", uniqQ.count <= 5, "
 var q0 = EyeSettings(); q0.filterHighlight = 1.0; q0.saturation = 1.0; q0.quantizeLevels = 0
 let t0 = ToneLUT.table(q0)
 check("低色阶 0（关）：取值 > 100 个", Set((0..<256).map { (Double(t0.g[$0]) * 1000).rounded() }).count > 100)
-var g10 = EyeSettings(); g10.filterHighlight = 1.0; g10.temperature = 0.2; g10.grayscale = true
-let tg = ToneLUT.table(g10)
-check("灰度外观：R=G=B（即使设了色温）", (0..<256).allSatisfy { tg.r[$0] == tg.g[$0] && tg.g[$0] == tg.b[$0] },
-      "R(128)=\(tg.r[128]) G(128)=\(tg.g[128]) B(128)=\(tg.b[128])")
-check("灰度外观：lutActive=true", g10.lutActive)
+var g10 = EyeSettings(); g10.filterHighlight = 1.0; g10.temperature = 0.0; g10.saturation = 1.0; g10.grayscale = true
+check("黑白阅读：走合成器滤镜（饱和度=0），不再依赖查找表", g10.overlaySaturation == 0.0)
+check("黑白阅读：lutActive=false（不写假的灰曲线）", !g10.lutActive)
+check("本机支持合成器滤镜层（CABackdropLayer）", ColorOverlay.shared.available)
 Applier.apply(g10)
 usleep(250_000)
-if let rbg = ToneLUT.readback() {
-    check("实测：灰度写进屏幕后读回 R=G=B", rbg.r[128] == rbg.g[128] && rbg.g[128] == rbg.b[128],
-          "读回 R/G/B(128)=\(rbg.r[128])/\(rbg.g[128])/\(rbg.b[128])")
-} else { check("灰度读回", false) }
+check("实测：黑白阅读开启后覆盖层真的显示在屏幕上", ColorOverlay.shared.activeVisible,
+      "saturation=\(ColorOverlay.shared.currentSaturation)")
+// 关掉灰度 → 覆盖层收起
+var g10off = g10; g10off.grayscale = false
+Applier.apply(g10off)
+usleep(250_000)
+check("实测：关掉黑白阅读后覆盖层收起、屏幕恢复原色", !ColorOverlay.shared.activeVisible)
+// 鲜艳度滑块直接生效（不依赖手动调色调开关）
+var sat10 = EyeSettings(); sat10.toneEngineOn = false; sat10.filterHighlight = 1.0; sat10.saturation = 0.5
+Applier.apply(sat10)
+usleep(250_000)
+check("实测：鲜艳度 0.5（调色开关关着也生效）→ 覆盖层显示、饱和度=0.5",
+      ColorOverlay.shared.activeVisible && abs(ColorOverlay.shared.currentSaturation - 0.5) < 0.001,
+      "current=\(ColorOverlay.shared.currentSaturation)")
+var sat11 = sat10; sat11.saturation = 1.0
+Applier.apply(sat11)
+usleep(250_000)
+check("实测：鲜艳度回 1.0 → 覆盖层收起（不占资源）", !ColorOverlay.shared.activeVisible)
 
 // ---------------- 11. 护眼：定时护眼（夜间时段解析）----------------
 print("\n== 11. 护眼：定时护眼（跨零点）==")
