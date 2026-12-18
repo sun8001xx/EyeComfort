@@ -4,14 +4,16 @@ import CoreGraphics
 /// 把一套设置真正套到屏幕上的入口；顺序固定：开关 → 色调表 → 亮度（改色彩/开关会重置亮度，必须最后写）。
 enum Applier {
     @discardableResult
-    static func apply(_ s: EyeSettings) -> Bool {
+    static func apply(_ s: EyeSettings, at date: Date = Date()) -> Bool {
+        let r = s.resolved(at: date)          // 定时护眼：夜间时段自动变暖 + 降亮度
         // 打开（true）= 关掉该原厂特性；关掉开关（false）= 恢复原厂开着（可来回切换，界面与屏幕一致）
-        Framebuffer.apply(offDither: s.offDither,
-                          offBrightComp: s.offBrightnessComp,
-                          offTempComp: s.offTempComp,
-                          offUniformity: s.offUniformity)
-        if s.toneEngineOn { ToneLUT.apply(s) }
-        DisplayBrightness.set(s.hardwareBrightness * s.softwareDim)
+        Framebuffer.apply(offDither: r.offDither,
+                          offBrightComp: r.offBrightnessComp,
+                          offTempComp: r.offTempComp,
+                          offUniformity: r.offUniformity)
+        if r.lutActive { ToneLUT.apply(r) } else { ToneLUT.reset() }
+        // 硬件亮度不低于 PWM 下限；差额由查找表里的软件调暗补足
+        DisplayBrightness.set(r.effectiveHardware)
         return true
     }
 }
@@ -64,27 +66,34 @@ final class Watcher: ObservableObject {
         }
     }
 
+    private var lastNightActive: Bool? = nil
+
     /// 兜底：只读比对，发现被系统改了才重写（几乎不占 CPU）。测试可调。
-    func reapplyIfDrifted() {
+    func reapplyIfDrifted(at date: Date = Date()) {
         let s = Store.shared.settings
+        let r = s.resolved(at: date)
+        let nightActive = s.inNightWindow(date)
+        if lastNightActive == nil { lastNightActive = nightActive }
         let st = Framebuffer.status()
         var drifted = (st["enableDither"] == true && s.offDither) ||
                       (st["IOMFBBrightnessCompensationEnable"] == true && s.offBrightnessComp) ||
                       (st["IOMFBTemperatureCompensationEnable"] == true && s.offTempComp) ||
                       (st["uniformity2D"] == true && s.offUniformity)
+        // 定时护眼跨入/跨出夜间时段 → 需要重新套用
+        if lastNightActive != nightActive { drifted = true; lastNightActive = nightActive }
         // 色调查找表被系统重置（睡眠唤醒/显示器重配置/别的软件改了）→ 发现离目标就重写
-        if s.toneEngineOn, let rb = ToneLUT.readback() {
-            let want = ToneLUT.table(s)
+        if r.lutActive, let rb = ToneLUT.readback() {
+            let want = ToneLUT.table(r)
             if abs(Double(rb.g[200]) - Double(want.g[200])) > 0.015 ||
                abs(Double(rb.b[200]) - Double(want.b[200])) > 0.015 ||
                abs(Double(rb.r[200]) - Double(want.r[200])) > 0.015 {
                 drifted = true
             }
-        } else if !s.toneEngineOn, let rb = ToneLUT.readback() {
-            // 色调开关关着：屏幕色彩表如果不是原样（被别的软件/旧残留改过），帮它清回原样
+        } else if !r.lutActive, let rb = ToneLUT.readback() {
+            // 查找表不该被改时：如果不是原样（被别的软件/旧残留改过），帮它清回原样
             let g200 = Double(rb.g[200]), identity = 200.0 / 255.0
             if abs(g200 - identity) > 0.006 { ToneLUT.reset() }
         }
-        if drifted { Applier.apply(s) }
+        if drifted { Applier.apply(s, at: date) }
     }
 }

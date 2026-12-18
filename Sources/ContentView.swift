@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import UserNotifications
 
 // MARK: - 视觉基础（不依赖 SF Symbols，全部自己画，缺符号的系统上也能显示）
 
@@ -246,6 +247,7 @@ struct ContentView: View {
         case switches = "特性"
         case tone = "色调"
         case brightness = "亮度"
+        case eye = "护眼加强"
         var id: String { rawValue }
     }
 
@@ -266,6 +268,7 @@ struct ContentView: View {
                     case .switches: switchesTab
                     case .tone: toneTab
                     case .brightness: brightnessTab
+                    case .eye: eyeTab
                     }
                 }
                 .padding(.horizontal, 14)
@@ -287,6 +290,9 @@ struct ContentView: View {
         .overlay(alignment: .bottom) { toastView }
         .sheet(isPresented: $showReleaseNotes) {
             ReleaseNotesView()
+        }
+        .onAppear {
+            Reminder.shared.configure(on: store.settings.breakOn, intervalMin: store.settings.breakIntervalMin)
         }
     }
 
@@ -339,7 +345,9 @@ struct ContentView: View {
                     withAnimation(.easeOut(duration: 0.15)) { tab = t }
                 } label: {
                     Text(L(t.rawValue))
-                        .font(.system(size: 12, weight: tab == t ? .semibold : .regular))
+                        .font(.system(size: 11.5, weight: tab == t ? .semibold : .regular))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                         .foregroundStyle(tab == t ? Color.white : Color.secondary)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 5)
@@ -473,6 +481,9 @@ struct ContentView: View {
                               isOn: $store.settings.offUniformity,
                               onChange: applyNow)
                 }
+            }
+            if !Framebuffer.available {
+                noteBox(L("硬件不支持提示：这台 Mac 没有可调的底层显示开关（当前只在 Apple 芯片 Mac 上可用）。其余功能照常使用。"))
             }
             let openedCount = [store.settings.offDither, store.settings.offBrightnessComp,
                                store.settings.offTempComp, store.settings.offUniformity].filter { $0 }.count
@@ -619,10 +630,10 @@ struct ContentView: View {
                                 format: { String(format: "%.0f%%", $0 * 100) },
                                 tip: L("和按 F1/F2 调的是同一档，最常用"),
                                 onChange: applyNow)
-                    ParamSlider(glyph: "◐", color: gDeep, title: L("再暗一点（软件压暗）"), range: 0.5...1.0,
+                    ParamSlider(glyph: "◐", color: gDeep, title: L("再暗一点（软件压暗）"), range: 0.2...1.0,
                                 value: $store.settings.softwareDim,
                                 format: { String(format: "%.0f%%", $0 * 100) },
-                                tip: L("硬件已调到最低还是嫌亮，再用这个往下压（会略损失对比度）"),
+                                tip: L("只压画面亮度、不降硬件背光：低亮度想避开 PWM 频闪时最有用"),
                                 onChange: applyNow)
                 }
             }
@@ -647,8 +658,105 @@ struct ContentView: View {
                 .buttonStyle(.plain)
                 .foregroundStyle(.primary)
             }
-            noteBox(L("实际亮度 = 硬件背光 × 软件压暗。正常情况下只调硬件背光即可。"))
+            noteBox(L("实际观感 = 硬件背光 × 软件调暗。软件调暗改的是画面像素，适合不想再压硬件背光的时候用。"))
         }
+    }
+
+    // MARK: 护眼
+
+    private var eyeTab: some View {
+        VStack(spacing: 10) {
+            Card(L("PWM 频闪保护"), hint: L("低亮度时不让背光降太低")) {
+                VStack(spacing: 11) {
+                    ParamSlider(glyph: "▣", color: gDeep, title: L("最低硬件亮度（PWM 下限）"), range: 0.0...0.6,
+                                value: $store.settings.pwmFloor,
+                                format: { $0 <= 0.001 ? L("关") : String(format: "%.0f%%", $0 * 100) },
+                                tip: L("硬件背光不低于这个值；再暗就用软件调暗补足，避免低亮度频闪"),
+                                onChange: applyNow)
+                    HStack(spacing: 6) {
+                        Text("·").font(.system(size: 11))
+                        Text(L("现在硬件背光 %@，软件调暗 %@", String(format: "%.0f%%", store.settings.effectiveHardware * 100), String(format: "%.0f%%", store.settings.effectiveDim * 100)))
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                    }
+                    .padding(.leading, 4)
+                }
+            }
+            Card(L("阅读模式"), hint: L("想更安静地看长文时用")) {
+                VStack(spacing: 9) {
+                    ToggleRow(glyph: "◑", color: gTeal, title: L("灰度外观（黑白阅读）"),
+                              tip: L("整屏变黑白，长文阅读更不刺眼"),
+                              doc: L("把屏幕变成黑白。适合看长文、写稿；颜色不敏感时可以只留灰度。"),
+                              isOn: $store.settings.grayscale, onChange: applyNow)
+                    Divider().opacity(0.5)
+                    ParamSlider(glyph: "▤", color: gMint, title: L("低色阶（减少色阶）"), range: 0...32,
+                                value: Binding(
+                                    get: { Double(store.settings.quantizeLevels) },
+                                    set: { store.settings.quantizeLevels = Int($0.rounded()) }),
+                                format: { $0 < 1 ? L("关") : String(format: "%.0f 阶", $0) },
+                                tip: L("色阶越少画面越“素”；0 = 关闭"),
+                                onChange: applyNow)
+                }
+            }
+            Card(L("定时护眼"), hint: L("到点自动变暖 + 变暗")) {
+                VStack(spacing: 9) {
+                    ToggleRow(glyph: "☾", color: brand, title: L("夜间自动变暖变暗"),
+                              tip: L("到了设定时间自动切到夜间观感，白天自动恢复"),
+                              doc: L("晚上自动把色温调暖、亮度按比例压低；白天恢复成你原来的设置。"),
+                              isOn: $store.settings.nightOn, onChange: applyNow)
+                    Divider().opacity(0.5)
+                    HStack(spacing: 8) {
+                        Text(L("开始")).font(.system(size: 11)).foregroundStyle(.secondary)
+                        Picker("", selection: $store.settings.nightStartHour) {
+                            ForEach(0..<24, id: \.self) { h in Text(String(format: "%02d:00", h)).tag(h) }
+                        }.labelsHidden().controlSize(.small).frame(width: 82)
+                        Text(L("结束")).font(.system(size: 11)).foregroundStyle(.secondary)
+                        Picker("", selection: $store.settings.nightEndHour) {
+                            ForEach(0..<24, id: \.self) { h in Text(String(format: "%02d:00", h)).tag(h) }
+                        }.labelsHidden().controlSize(.small).frame(width: 82)
+                        Spacer()
+                    }
+                    ParamSlider(glyph: "☀", color: gLeaf, title: L("夜间亮度比例"), range: 0.3...1.0,
+                                value: $store.settings.nightDim,
+                                format: { String(format: "%.0f%%", $0 * 100) },
+                                tip: L("夜间时屏幕亮度 = 当前亮度 × 这个比例"),
+                                onChange: applyIfNight)
+                    ParamSlider(glyph: "◐", color: brand, title: L("夜间变暖幅度"), range: 0.0...0.4,
+                                value: $store.settings.nightWarm,
+                                format: { String(format: "%+.2f", $0) },
+                                tip: L("夜间在现有色温上再加这么多暖度"),
+                                onChange: applyIfNight)
+                }
+            }
+            Card(L("用眼休息提醒"), hint: L("每看一段时间提醒你抬头")) {
+                VStack(spacing: 9) {
+                    ToggleRow(glyph: "◷", color: gTeal, title: L("定期提醒休息"),
+                              tip: L("每过一段时间发一条系统通知；从打开起算"),
+                              doc: L("每隔设定分钟数提醒你抬头看远处、眨眨眼（20-20-20 法则）。"),
+                              isOn: $store.settings.breakOn, onChange: restartBreakTimer)
+                    if store.settings.breakOn {
+                        ParamSlider(glyph: "◔", color: gDeep, title: L("提醒间隔（分钟）"), range: 5...120,
+                                    value: Binding(
+                                        get: { Double(store.settings.breakIntervalMin) },
+                                        set: { store.settings.breakIntervalMin = Int($0.rounded()) }),
+                                    format: { String(format: "%.0f 分钟", $0) },
+                                    tip: L("一般 20 分钟比较合适"),
+                                    onChange: restartBreakTimer)
+                    }
+                }
+            }
+            noteBox(L("护眼的几个常见问题里，PWM 频闪、时间抖动和硬件亮度锁在一起：把「最低硬件亮度（PWM 下限）」设成 30%～40%，再想往暗里调就交给「软件压暗」去压画面像素。"))
+        }
+    }
+
+    private func applyIfNight() {
+        if store.settings.nightOn { applyNow() }
+    }
+
+    /// 打开/改间隔后重新开始计时（每 tick 调用 Reminder.shared）
+    private func restartBreakTimer() {
+        Reminder.shared.configure(on: store.settings.breakOn, intervalMin: store.settings.breakIntervalMin)
     }
 
     // MARK: 底部
@@ -741,6 +849,48 @@ struct AutoStartToggle: View {
     }
 }
 
+// MARK: - 用眼休息提醒
+
+final class Reminder: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = Reminder()
+    private var timer: Timer?
+    var on = false
+    var intervalMin = 20
+
+    func configure(on: Bool, intervalMin: Int) {
+        self.on = on
+        self.intervalMin = max(1, intervalMin)
+        timer?.invalidate(); timer = nil
+        guard on else { return }
+        // 通知授权（首次会弹系统提示；拒绝也没关系，只是不弹通知）
+        let center = UNUserNotificationCenter.current()
+        center.delegate = self
+        center.requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        DispatchQueue.main.async {
+            let t = Timer.scheduledTimer(withTimeInterval: Double(self.intervalMin) * 60, repeats: true) { [weak self] _ in
+                self?.fire()
+            }
+            RunLoop.main.add(t, forMode: .common)   // .common：拖动滑条 / 菜单打开时也不停
+            self.timer = t
+        }
+    }
+
+    func fire() {
+        guard on else { return }
+        let c = UNMutableNotificationContent()
+        c.title = L("休息一下眼睛")
+        c.body = L("看了一会儿屏幕了，抬头看看远处、眨眨眼，休息 20 秒。")
+        c.sound = .default
+        let r = UNNotificationRequest(identifier: "eyecomfort.break", content: c, trigger: nil)
+        UNUserNotificationCenter.current().add(r)
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                               withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .sound])
+    }
+}
+
 // MARK: - 档位摘要
 
 extension Profile {
@@ -766,6 +916,11 @@ struct ReleaseNotesView: View {
     }
 
     private let notes: [Note] = [
+        Note(version: "v1.5", date: "2026-12-18", items: [
+            "新增「护眼加强」页签：把 BetterDisplay 里最常用的护眼项做成友好入口（PWM 最低硬件亮度下限、真·软件调暗可到全黑、灰度/低色阶阅读、定时夜间变暖变暗、用眼休息提醒）。",
+            "「再暗一点（软件压暗）」改成真的软件调暗：只压画面像素、不再降硬件背光；可一路压到全黑。",
+            "兼容性说明：界面与亮度/色调/护眼功能支持 macOS 12 及以上（Intel 与 Apple 芯片通用）；四个底层显示开关仅在 Apple 芯片 Mac 内置屏上可用，Intel 机型会给出提示、其余功能照常。",
+        ]),
         Note(version: "v1.4", date: "2026-12-18", items: [
             "新增语言切换（中文 / English / 日本語）：面板右上角选择，立即生效并记住你的选择。",
             "界面、四个开关的说明、色调参数说明、版本说明全部提供英文与日文翻译。",

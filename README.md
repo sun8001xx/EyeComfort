@@ -12,13 +12,13 @@
 - 开机自动恢复；设置被系统重置了会自动追回来
 - 完全本地运行，不联网、不收集任何数据
 
-> **适用机型**：目前支持搭载 **Apple 芯片（M 系列）的 Mac 笔记本**（macOS 13 及以上）。Intel 机型、外接显示器等其他设备还在陆续开发中。
+> **适用机型**：**macOS 12（Monterey）及以上**，**Intel 与 Apple 芯片（M 系列）Mac 通用**（通用二进制）。四个「底层显示开关」只在 Apple 芯片 Mac 的内置屏上可用；Intel 机型会在界面上给出提示，亮度、色调和「护眼加强」等功能照常使用。外接显示器还在陆续适配中。
 
 ## 下载安装
 
 **直接下载安装包（推荐）：**
 
-👉 **[下载 EyeComfort 1.4 安装包（.dmg）](https://github.com/sun8001xx/EyeComfort/releases/latest)**
+👉 **[下载 EyeComfort 1.5 安装包（.dmg）](https://github.com/sun8001xx/EyeComfort/releases/latest)**
 
 也可以先看 [所有版本列表](https://github.com/sun8001xx/EyeComfort/releases)，再挑一版下载。
 
@@ -48,25 +48,29 @@
 | ![档位](docs/screenshots/presets.png) | ![特性](docs/screenshots/switches.png) |
 | **色调** | **亮度** |
 | ![色调](docs/screenshots/tone.png) | ![亮度](docs/screenshots/brightness.png) |
+| **护眼加强** | |
+| ![护眼加强](docs/screenshots/eye.png) | |
 
 界面内置三种语言（右上角切换），下面分别是英文、日文界面预览：
 
 | English | 日本語 |
 |---|---|
 | ![EN](docs/screenshots/en_presets.png) | ![JA](docs/screenshots/ja_presets.png) |
+| ![EN eye](docs/screenshots/en_eye.png) | ![JA eye](docs/screenshots/ja_eye.png) |
 
 其他语言说明：[English](README.en.md) · [日本語](README.ja.md)
 
 ## 怎么用
 
-面板分四页，从简单到细调：
+面板分五页，从简单到细调：
 
 | 页签 | 它是干什么的 |
 |---|---|
 | **档位** | 现成的几套调好的设置，点一下整套用上；自己调顺眼后，也能起个名字存下来，以后一键切回 |
 | **特性** | 四个开关：**打开 = 关掉屏幕自带的那项处理**。每项下面会直接写清楚当前结果，底部显示「已关 X/4 项」 |
 | **色调** | 手动调颜色（默认关闭）。打开后拖滑块立即生效；拖乱了点「回到中性」一键恢复 |
-| **亮度** | 调屏幕亮度；亮度已经拉到最低还嫌亮，可以再用「再暗一点」往下压 |
+| **亮度** | 调屏幕亮度；亮度已经拉到最低还嫌亮，可以再用「再暗一点（软件压暗）」往下压，能一路压到全黑 |
+| **护眼加强** | PWM 频闪保护（最低硬件亮度下限 + 软件补暗）、灰度 / 低色阶阅读、定时夜间自动变暖变暗、用眼休息提醒 |
 
 右上角还能切换 **中文 / English / 日本語**，点一下立即生效，下次打开还是你选的语言。
 
@@ -80,14 +84,16 @@
 需要 Xcode Command Line Tools（或 Xcode）。
 
 ```bash
-# 构建 .app（arm64 / macOS 13+）
+# 构建通用二进制（arm64 + x86_64 / macOS 12+）
 mkdir -p build/EyeComfort.app/Contents/MacOS build/EyeComfort.app/Contents/Resources
-swiftc -O -target arm64-apple-macos13.0 \
-  -sdk $(xcrun --show-sdk-path) \
-  -o build/EyeComfort.app/Contents/MacOS/EyeComfort \
-  Sources/*.swift \
-  -framework SwiftUI -framework AppKit -framework IOKit \
-  -framework CoreGraphics -framework CoreFoundation
+for arch in arm64 x86_64; do
+  swiftc -O -target $arch-apple-macos12.0 -sdk $(xcrun --show-sdk-path) \
+    -o /tmp/EyeComfort.$arch Sources/*.swift \
+    -framework SwiftUI -framework AppKit -framework IOKit \
+    -framework CoreGraphics -framework CoreFoundation
+done
+lipo -create /tmp/EyeComfort.arm64 /tmp/EyeComfort.x86_64 \
+  -output build/EyeComfort.app/Contents/MacOS/EyeComfort
 cp Resources/Info.plist build/EyeComfort.app/Contents/Info.plist
 cp Resources/AppIcon.icns build/EyeComfort.app/Contents/Resources/AppIcon.icns
 codesign -s - --force build/EyeComfort.app
@@ -99,7 +105,7 @@ open build/EyeComfort.app
 `Tests/main.swift` 是「单元断言 + 真机实测」合一的程序，直接对当前显示器读写，运行时屏幕会短暂变化（结束时会恢复）。建议先退出其他调光工具再跑：
 
 ```bash
-swiftc -O -target arm64-apple-macos13.0 -sdk $(xcrun --show-sdk-path) \
+swiftc -O -target arm64-apple-macos12.0 -sdk $(xcrun --show-sdk-path) \
   -o /tmp/eyetests Tests/main.swift \
   Sources/Brightness.swift Sources/Controller.swift Sources/Framebuffer.swift \
   Sources/LaunchAgent.swift Sources/Models.swift Sources/Store.swift Sources/ToneLUT.swift Sources/L10n.swift \
@@ -109,7 +115,8 @@ EYECOMFORT_HOME=/tmp/ec_test /tmp/eyetests
 
 ## 实现说明
 
-- 四个底层开关：IOKit 写 `IOMobileFramebufferAP` 节点的运行属性（`enableDither` / `IOMFBBrightnessCompensationEnable` / `IOMFBTemperatureCompensationEnable` / `uniformity2D`）
+- 四个底层开关：IOKit 写 `IOMobileFramebufferAP` 节点的运行属性（`enableDither` / `IOMFBBrightnessCompensationEnable` / `IOMFBTemperatureCompensationEnable` / `uniformity2D`）；仅 Apple 芯片内置屏有这些属性，Intel 机型自动跳过并提示
+- 护眼加强：PWM 下限用 `min(硬件亮度, 下限)` 保护硬件背光、差额在查找表里做软件调暗；灰度/低色阶/定时变暖都走同一张 256 级查找表；休息提醒用 `UNUserNotificationCenter`
 - 亮度：系统私有 `DisplayServices` 的 `DisplayServicesGetBrightness / SetBrightness`
 - 色调：自建 3 通道 256 级查找表（`CGSetDisplayTransferByTable`）
 - 看护：显示器重配置回调 + 20 秒巡检，漂移或被重置就重新套用
@@ -117,7 +124,8 @@ EYECOMFORT_HOME=/tmp/ec_test /tmp/eyetests
 
 ## 已知限制
 
-- 目前只支持 Apple 芯片（M 系列）的 Mac 笔记本内置屏；其他机型、外接显示器还在陆续适配中
+- 界面与亮度/色调/护眼加强支持 macOS 12 及以上（Intel 与 Apple 芯片通用，通用二进制）；四个底层显示开关目前仅 Apple 芯片 Mac 内置屏可用，Intel 机型会看到提示、其余功能照常
+- 外接显示器还在陆续适配中
 - 调色公式是近似实现，不同屏幕观感会略有差别，请按自己的眼睛为准
 - 使用系统私有接口，未来 macOS 版本可能变动
 - 未做公证签名，首次打开需要手动允许（见上方安装第 2 步）

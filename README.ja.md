@@ -12,13 +12,13 @@ macOS のメニューバー常駐ユーティリティ。「目に優しいス�
 - ログイン時に自動復元。システムに設定をリセットされても、そっと元に戻します
 - 完全ローカル動作：通信なし、データ収集なし
 
-> **対応機種**：現在は **Apple シリコン（M シリーズ）搭載の Mac ノートパソコン**（macOS 13 以降）に対応しています。Intel モデルや外付けディスプレイなどは順次対応予定です。
+> **対応環境**：**macOS 12（Monterey）以降**、**Intel と Apple シリコン（M シリーズ）の両方に対応**（ユニバーサルバイナリ）。4 つの下層表示スイッチは Apple シリコン内蔵ディスプレイでのみ利用可能で、Intel 機ではその旨を表示し、明るさ・色調・「アイケア+」はそのまま使えます。外付けディスプレイは順次対応中です。
 
 ## ダウンロード
 
 **インストーラーを直接ダウンロード（おすすめ）：**
 
-👉 **[EyeComfort 1.4 をダウンロード（.dmg）](https://github.com/sun8001xx/EyeComfort/releases/latest)**
+👉 **[EyeComfort 1.5 をダウンロード（.dmg）](https://github.com/sun8001xx/EyeComfort/releases/latest)**
 
 [すべてのリリース](https://github.com/sun8001xx/EyeComfort/releases) から好きなバージョンを選ぶこともできます。
 
@@ -48,18 +48,21 @@ macOS のメニューバー常駐ユーティリティ。「目に優しいス�
 | ![プリセット](docs/screenshots/ja_presets.png) | ![機能](docs/screenshots/ja_switches.png) |
 | **色調** | **明るさ** |
 | ![色調](docs/screenshots/ja_tone.png) | ![明るさ](docs/screenshots/ja_brightness.png) |
+| **アイケア+** | |
+| ![アイケア+](docs/screenshots/ja_eye.png) | |
 
 UI は 3 言語に対応（右上で切替）。ほかの 2 言語のプレビュー：
 
 | 中文 | English |
 |---|---|
 | ![中文](docs/screenshots/presets.png) | ![English](docs/screenshots/en_presets.png) |
+| ![中文 eye](docs/screenshots/eye.png) | ![EN eye](docs/screenshots/en_eye.png) |
 
 他の言語：[中文](README.md) · [English](README.en.md)
 
 ## 使い方
 
-パネルは 4 つのタブに分かれています。やさしい順に：
+パネルは 5 つのタブに分かれています。やさしい順に：
 
 | タブ | 内容 |
 |---|---|
@@ -81,12 +84,14 @@ Xcode Command Line Tools（または Xcode）が必要です。
 
 ```bash
 mkdir -p build/EyeComfort.app/Contents/MacOS build/EyeComfort.app/Contents/Resources
-swiftc -O -target arm64-apple-macos13.0 \
-  -sdk $(xcrun --show-sdk-path) \
-  -o build/EyeComfort.app/Contents/MacOS/EyeComfort \
-  Sources/*.swift \
-  -framework SwiftUI -framework AppKit -framework IOKit \
-  -framework CoreGraphics -framework CoreFoundation
+for arch in arm64 x86_64; do
+  swiftc -O -target $arch-apple-macos12.0 -sdk $(xcrun --show-sdk-path) \
+    -o /tmp/EyeComfort.$arch Sources/*.swift \
+    -framework SwiftUI -framework AppKit -framework IOKit \
+    -framework CoreGraphics -framework CoreFoundation
+done
+lipo -create /tmp/EyeComfort.arm64 /tmp/EyeComfort.x86_64 \
+  -output build/EyeComfort.app/Contents/MacOS/EyeComfort
 cp Resources/Info.plist build/EyeComfort.app/Contents/Info.plist
 cp Resources/AppIcon.icns build/EyeComfort.app/Contents/Resources/AppIcon.icns
 codesign -s - --force build/EyeComfort.app
@@ -98,7 +103,7 @@ open build/EyeComfort.app
 `Tests/main.swift` は「単体アサート ＋ 実機チェック」を兼ねた自己診断プログラムです。実際の画面を一時的に変更します（最後に元へ戻します）。他の表示ツールは終了してから実行してください。
 
 ```bash
-swiftc -O -target arm64-apple-macos13.0 -sdk $(xcrun --show-sdk-path) \
+swiftc -O -target arm64-apple-macos12.0 -sdk $(xcrun --show-sdk-path) \
   -o /tmp/eyetests Tests/main.swift \
   Sources/Brightness.swift Sources/Controller.swift Sources/Framebuffer.swift \
   Sources/LaunchAgent.swift Sources/Models.swift Sources/Store.swift Sources/ToneLUT.swift Sources/L10n.swift \
@@ -116,7 +121,8 @@ EYECOMFORT_HOME=/tmp/ec_test /tmp/eyetests
 
 ## 既知の制限
 
-- 現在は Apple シリコン（M シリーズ）Mac ノートの内蔵ディスプレイのみ対応。他の機種・外付けディスプレイは順次対応予定
+- UI・明るさ・色調・アイケア+ は macOS 12 以降（Intel／Apple シリコン両対応のユニバーサルバイナリ）。4 つの下層表示スイッチは現在 Apple シリコン内蔵ディスプレイのみ有効で、Intel 機では案内を表示し、その他は通常どおり使えます
+- 外付けディスプレイは順次対応中
 - 色調の式は近似です。パネルによって見え方が少し違うので、ご自身の目を基準に調整してください
 - プライベートなシステム API を使用しているため、将来の macOS で動かなくなる可能性があります
 - 公証（notarization）未対応のため、初回起動時に手動での許可が必要です（上の手順 2 を参照）

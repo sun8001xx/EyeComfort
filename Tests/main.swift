@@ -133,12 +133,17 @@ check("亮度落到 0.50", abs(DisplayBrightness.get() - 0.50) < 0.004, "读回 
 let st1 = Framebuffer.status()
 check("四开关保持关闭", st1["enableDither"] == false && st1["IOMFBBrightnessCompensationEnable"] == false &&
       st1["IOMFBTemperatureCompensationEnable"] == false && st1["uniformity2D"] == false)
-// softwareDim 叠加
-var s2 = o; s2.hardwareBrightness = 0.50; s2.softwareDim = 0.8
+// 真·软件调暗：不降硬件亮度，只压查找表（画面像素）
+var s2 = o; s2.hardwareBrightness = 0.50; s2.softwareDim = 0.8; s2.toneEngineOn = true
 Applier.apply(s2)
 usleep(200_000)
-check("软件压暗 0.8 × 0.50 = 0.40（写进硬件通道）", abs(DisplayBrightness.get() - 0.40) < 0.004,
-      "读回 \(DisplayBrightness.get())")
+check("软件调暗 0.8：硬件亮度仍为 0.50（不压低背光）", abs(DisplayBrightness.get() - 0.50) < 0.004,
+      "读回 \(String(format: "%.4f", DisplayBrightness.get()))")
+if let rbS = ToneLUT.readback() {
+    let wantS = ToneLUT.table(s2)
+    check("软件调暗 0.8：查找表白端 ≈ 目标 ×0.8", abs(Double(rbS.g[255]) - Double(wantS.g[255])) < 0.02,
+          "读回 \(String(format: "%.3f", rbS.g[255])) 目标 \(String(format: "%.3f", wantS.g[255]))")
+} else { check("软件调暗读回", false) }
 
 // ---------------- 6. Watcher 漂移巡检 ----------------
 print("\n== 6. Watcher 自动追回（漂移巡检 + 重配置回调）==")
@@ -215,6 +220,115 @@ if autoBefore {
     check("自启程序指向有 .app 路径", (pl?["ProgramArguments"] as? [String] ?? []).contains { $0.hasSuffix(".app") },
           (pl?["ProgramArguments"] as? [String] ?? []).joined(separator: " "))
 }
+
+// ---------------- 9. 护眼：PWM 下限 + 软件调暗(真) + 调暗至全黑 ----------------
+print("\n== 9. 护眼：PWM 最低硬件亮度 + 真软件调暗 ==")
+var p9 = EyeSettings(); p9.hardwareBrightness = 0.25; p9.pwmFloor = 0.40; p9.toneEngineOn = false
+check("PWM 下限：目标 25%、下限 40% → 有效硬件亮度 = 0.40", abs(p9.effectiveHardware - 0.40) < 1e-9,
+      "\(p9.effectiveHardware)")
+check("PWM 下限：软件补压系数 = 0.25/0.40 = 0.625", abs(p9.effectiveDim - 0.625) < 1e-9,
+      "\(p9.effectiveDim)")
+check("PWM 下限触发查找表（lutActive=true）", p9.lutActive)
+var p9b = EyeSettings(); p9b.hardwareBrightness = 0.60; p9b.pwmFloor = 0.40
+check("目标 60% 高于下限 40% → 正常走硬件，不补压", abs(p9b.effectiveHardware - 0.60) < 1e-9 && abs(p9b.effectiveDim - 1.0) < 1e-9)
+Applier.apply(p9)
+usleep(250_000)
+check("实测：PWM 下限 40% 时硬件背光停在 0.40", abs(DisplayBrightness.get() - 0.40) < 0.004,
+      "读回 \(String(format: "%.4f", DisplayBrightness.get()))")
+if let rb9 = ToneLUT.readback() {
+    let t9 = ToneLUT.table(p9)
+    check("实测：查找表被写成补压曲线（白端 ≈ 0.4–0.5 之间，不再是 1.0）",
+          Double(rb9.g[255]) < 0.95, "G(255)=\(String(format: "%.3f", rb9.g[255])) 目标 \(String(format: "%.3f", t9.g[255]))")
+} else { check("PWM 下限查找表读回", false) }
+// 调暗至全黑：hardwareBrightness=0 → 下限生效时软件补压 0 → 查找表白端 0（全黑）
+var p9c = EyeSettings(); p9c.hardwareBrightness = 0.0; p9c.pwmFloor = 0.40
+check("调暗至全黑：目标 0 时软件补压 = 0（查找表输出全黑）", p9c.effectiveDim == 0 && p9c.lutActive)
+let t9c = ToneLUT.table(p9c)
+check("调暗至全黑：查找表最大值为 0", Double(t9c.g[255]) < 1e-6, "\(t9c.g[255])")
+// 下限设为 0 → 关闭保护，原样走硬件
+var p9d = EyeSettings(); p9d.hardwareBrightness = 0.25; p9d.pwmFloor = 0
+check("PWM 下限 = 0（关）：硬件直接 0.25、不补压", abs(p9d.effectiveHardware - 0.25) < 1e-9 && abs(p9d.effectiveDim - 1.0) < 1e-9)
+
+// ---------------- 10. 护眼：低色阶 / 灰度 ----------------
+print("\n== 10. 护眼：低色阶量化 + 灰度外观 ==")
+var q10 = EyeSettings(); q10.filterHighlight = 1.0; q10.saturation = 1.0; q10.quantizeLevels = 5
+let tq = ToneLUT.table(q10)
+let uniqQ = Set((0..<256).map { (Double(tq.g[$0]) * 1000).rounded() })
+check("低色阶 5 档：查找表只剩 5 个不同取值", uniqQ.count <= 5, "不同值数=\(uniqQ.count) \(uniqQ.sorted())")
+var q0 = EyeSettings(); q0.filterHighlight = 1.0; q0.saturation = 1.0; q0.quantizeLevels = 0
+let t0 = ToneLUT.table(q0)
+check("低色阶 0（关）：取值 > 100 个", Set((0..<256).map { (Double(t0.g[$0]) * 1000).rounded() }).count > 100)
+var g10 = EyeSettings(); g10.filterHighlight = 1.0; g10.temperature = 0.2; g10.grayscale = true
+let tg = ToneLUT.table(g10)
+check("灰度外观：R=G=B（即使设了色温）", (0..<256).allSatisfy { tg.r[$0] == tg.g[$0] && tg.g[$0] == tg.b[$0] },
+      "R(128)=\(tg.r[128]) G(128)=\(tg.g[128]) B(128)=\(tg.b[128])")
+check("灰度外观：lutActive=true", g10.lutActive)
+Applier.apply(g10)
+usleep(250_000)
+if let rbg = ToneLUT.readback() {
+    check("实测：灰度写进屏幕后读回 R=G=B", rbg.r[128] == rbg.g[128] && rbg.g[128] == rbg.b[128],
+          "读回 R/G/B(128)=\(rbg.r[128])/\(rbg.g[128])/\(rbg.b[128])")
+} else { check("灰度读回", false) }
+
+// ---------------- 11. 护眼：定时护眼（夜间时段解析）----------------
+print("\n== 11. 护眼：定时护眼（跨零点）==")
+var cal = Calendar(identifier: .gregorian)
+cal.timeZone = TimeZone(identifier: "Asia/Shanghai")!
+func dt(_ h: Int, _ m: Int = 0) -> Date { cal.date(from: DateComponents(year: 2026, month: 12, day: 18, hour: h, minute: m))! }
+var n11 = EyeSettings(); n11.hardwareBrightness = 0.60; n11.temperature = 0.0
+n11.nightOn = true; n11.nightStartHour = 22; n11.nightEndHour = 7; n11.nightDim = 0.75; n11.nightWarm = 0.15
+check("定时：23:00 在夜间时段内", n11.inNightWindow(dt(23), calendar: cal))
+check("定时：02:00 在夜间时段内（跨零点）", n11.inNightWindow(dt(2), calendar: cal))
+check("定时：12:00 不在夜间时段", !n11.inNightWindow(dt(12), calendar: cal))
+check("定时：07:00 已结束", !n11.inNightWindow(dt(7), calendar: cal))
+check("定时：22:00 刚开始", n11.inNightWindow(dt(22), calendar: cal))
+let rN = n11.resolved(at: dt(23), calendar: cal)
+check("定时：夜间解析 → 亮度 0.60×0.75=0.45", abs(rN.hardwareBrightness - 0.45) < 1e-9, "\(rN.hardwareBrightness)")
+check("定时：夜间解析 → 色温 +0.15 且强制走查找表", abs(rN.temperature - 0.15) < 1e-9 && rN.toneEngineOn)
+let rD = n11.resolved(at: dt(13), calendar: cal)
+check("定时：白天解析 → 原样（亮度 0.60，色温 0）", abs(rD.hardwareBrightness - 0.60) < 1e-9 && abs(rD.temperature) < 1e-9)
+check("定时：nightOn=false 时任何时刻都不夜间", !{ var x = n11; x.nightOn = false; return x.inNightWindow(dt(23), calendar: cal) }())
+// 实测：夜间 23 点套用 → 硬件亮度变 0.45、查找表被写（变暖）
+Store.shared.settings = n11
+Applier.apply(n11, at: dt(23))
+usleep(250_000)
+check("实测：夜间 23:00 套用 → 硬件亮度 0.45", abs(DisplayBrightness.get() - 0.45) < 0.004,
+      "读回 \(String(format: "%.4f", DisplayBrightness.get()))")
+if let rbN = ToneLUT.readback() {
+    let tN = ToneLUT.table(rN)
+    check("实测：夜间 23:00 套用 → 查找表出现（变暖曲线）", abs(Double(rbN.g[255]) - Double(tN.g[255])) < 0.02,
+          "读回 G(255)=\(String(format: "%.3f", rbN.g[255])) 目标 \(String(format: "%.3f", tN.g[255]))")
+} else { check("定时夜间查找表读回", false) }
+// 白天 13:00 套用 → 恢复亮度 0.60、查找表清回原样
+Applier.apply(n11, at: dt(13))
+usleep(250_000)
+check("实测：白天 13:00 套用 → 硬件亮度恢复 0.60", abs(DisplayBrightness.get() - 0.60) < 0.004,
+      "读回 \(String(format: "%.4f", DisplayBrightness.get()))")
+if let rbD = ToneLUT.readback() {
+    check("实测：白天 13:00 套用 → 查找表回到原样（identity）", abs(Double(rbD.g[128]) - 128.0 / 255.0) < 0.01,
+          "G(0.5)=\(String(format: "%.3f", rbD.g[128]))")
+} else { check("定时期白天查找表读回", false) }
+// 巡检感知夜间时段切换
+var n11w = n11; n11w.toneEngineOn = false
+Store.shared.settings = n11w
+ws.reapplyIfDrifted(at: dt(13)); usleep(200_000)            // 记录「白天」状态
+check("巡检：13:00 时亮度 = 0.60", abs(DisplayBrightness.get() - 0.60) < 0.004,
+      "读回 \(String(format: "%.4f", DisplayBrightness.get()))")
+ws.reapplyIfDrifted(at: dt(23)); usleep(250_000)           // 跨到夜间 → 应自动套用
+check("巡检：跨到 23:00 自动套用夜间亮度 0.45", abs(DisplayBrightness.get() - 0.45) < 0.004,
+      "读回 \(String(format: "%.4f", DisplayBrightness.get()))")
+
+// ---------------- 12. 护眼：休息提醒（配置持久化）----------------
+print("\n== 12. 护眼：休息提醒配置 ==")
+var r12 = EyeSettings(); r12.breakOn = true; r12.breakIntervalMin = 25
+let tmp12 = URL(fileURLWithPath: "/tmp/ec_test_reminder")
+try? FileManager.default.removeItem(at: tmp12)
+let st12 = Store(customDir: tmp12)
+st12.settings = r12
+let st12b = Store(customDir: tmp12)
+check("休息提醒开关与间隔可持久化", st12b.settings.breakOn && st12b.settings.breakIntervalMin == 25)
+check("休息提醒默认：关、20 分钟", EyeSettings().breakOn == false && EyeSettings().breakIntervalMin == 20)
+try? FileManager.default.removeItem(at: tmp12)
 
 // ---------------- 收尾还原 ----------------
 Store.shared.settings = saved

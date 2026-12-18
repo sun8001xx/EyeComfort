@@ -9,8 +9,20 @@ struct EyeSettings: Codable, Equatable {
     var offUniformity: Bool = false      // true → uniformity2D = false
 
     // ---- 亮度 ----
-    var hardwareBrightness: Double = 0.525  // 0...1（硬件背光，和 F1/F2 同一条通道；= 默认 0.40 再高 2 格 × 0.0625）
-    var softwareDim: Double = 1.0           // 0...1（软件再压暗，1=不压）
+    var hardwareBrightness: Double = 0.525  // 0...1（目标亮度；有 PWM 下限时不低于下限，差额用软件调暗补）
+    var softwareDim: Double = 1.0           // 0...1 真·软件调暗（写进查找表增益），1=不压
+
+    // ---- 护眼（对应 BetterDisplay 的 PWM 下限 / 调暗至全黑 / 低色阶 / 定时 / 休息提醒）----
+    var pwmFloor: Double = 0.0              // 0...0.6 最低硬件亮度下限（防 PWM 频闪）；0 = 关闭
+    var quantizeLevels: Int = 0             // 0 = 关闭；2...32 = 色阶数（低色阶阅读）
+    var grayscale: Bool = false            // 灰度外观（黑白阅读）
+    var nightOn: Bool = false               // 定时护眼（夜间自动变暖 + 降亮度）
+    var nightStartHour: Int = 22            // 0...23
+    var nightEndHour: Int = 7               // 0...23
+    var nightDim: Double = 0.75             // 0.3...1 夜间亮度比例
+    var nightWarm: Double = 0.15            // 0...0.4 夜间额外变暖（加到 temperature 上）
+    var breakOn: Bool = false               // 用眼休息提醒
+    var breakIntervalMin: Int = 20          // 5...120 分钟
 
     /// 是否启用自建色调查找表。默认 false：完全不碰屏幕色彩表（交给 BetterDisplay/系统），只做开关+亮度。
     var toneEngineOn: Bool = false
@@ -25,6 +37,40 @@ struct EyeSettings: Codable, Equatable {
     var gGamma: Double = 0.0
     var saturation: Double = 0.95     // 0...2  1=正常
     var filterShadow: Double = 0.0    // 0...1  暗部（调高=加灰）
+
+    /// 实际写入硬件的亮度：目标低于 PWM 下限时按 下限 输出（防止低亮度触发 PWM 频闪）
+    var effectiveHardware: Double {
+        max(min(max(hardwareBrightness, 0), 1), min(max(pwmFloor, 0), 1))
+    }
+    /// 为了让屏幕看起来是 hardwareBrightness，需要软件再调暗多少（下限保护产生的部分）
+    var floorDimFactor: Double {
+        let hw = effectiveHardware
+        guard hw > 0.0001 else { return 1.0 }
+        return min(1.0, max(0.0, hardwareBrightness) / hw)
+    }
+    /// 软件调暗总系数 = 手动软件调暗 × 下限保护
+    var effectiveDim: Double { min(1.0, max(0.0, softwareDim * floorDimFactor)) }
+    /// 是否需要写查找表（色调开 / 软件调暗 / 低色阶 任一生效）
+    var lutActive: Bool { toneEngineOn || effectiveDim < 0.999 || quantizeLevels > 0 || grayscale }
+
+    /// 当前时刻是否在夜间时段内（支持跨零点，如 22→7）
+    func inNightWindow(_ date: Date, calendar: Calendar = .current) -> Bool {
+        guard nightOn else { return false }
+        let h = calendar.component(.hour, from: date)
+        if nightStartHour == nightEndHour { return false }
+        if nightStartHour < nightEndHour { return h >= nightStartHour && h < nightEndHour }
+        return h >= nightStartHour || h < nightEndHour
+    }
+
+    /// 把「定时护眼」解析成此刻真正要套用的设置（不修改原设置）
+    func resolved(at date: Date = Date(), calendar: Calendar = .current) -> EyeSettings {
+        guard inNightWindow(date, calendar: calendar) else { return self }
+        var r = self
+        r.hardwareBrightness = min(1.0, max(0.0, hardwareBrightness * nightDim))
+        r.temperature = min(0.5, r.temperature + nightWarm)
+        r.toneEngineOn = true          // 夜间变暖需要走查找表
+        return r
+    }
 
     /// 界面语义版本标记：nil = v1.1 旧配置（四开关默认全关），载入时迁移为「默认未处理，用户自己开」
     var uiSwitchesV2: Bool? = nil
@@ -55,6 +101,41 @@ struct EyeSettings: Codable, Equatable {
     static let presetO = EyeSettings(offDither: true, offBrightnessComp: true, offTempComp: true,
                                      offUniformity: true, hardwareBrightness: 0.525, contrast: 0.0, gamma: 0.0,
                                      filterHighlight: 0.596, temperature: -0.065, bGamma: 0.05, saturation: 0.95)
+}
+
+extension EyeSettings {
+    /// 老版本 config.json 没有新加的护眼字段 → 缺的键用默认值，已有值原样保留（避免升级后配置读不出来）
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = EyeSettings()
+        offDither = try c.decodeIfPresent(Bool.self, forKey: .offDither) ?? d.offDither
+        offBrightnessComp = try c.decodeIfPresent(Bool.self, forKey: .offBrightnessComp) ?? d.offBrightnessComp
+        offTempComp = try c.decodeIfPresent(Bool.self, forKey: .offTempComp) ?? d.offTempComp
+        offUniformity = try c.decodeIfPresent(Bool.self, forKey: .offUniformity) ?? d.offUniformity
+        hardwareBrightness = try c.decodeIfPresent(Double.self, forKey: .hardwareBrightness) ?? d.hardwareBrightness
+        softwareDim = try c.decodeIfPresent(Double.self, forKey: .softwareDim) ?? d.softwareDim
+        pwmFloor = try c.decodeIfPresent(Double.self, forKey: .pwmFloor) ?? d.pwmFloor
+        quantizeLevels = try c.decodeIfPresent(Int.self, forKey: .quantizeLevels) ?? d.quantizeLevels
+        grayscale = try c.decodeIfPresent(Bool.self, forKey: .grayscale) ?? d.grayscale
+        nightOn = try c.decodeIfPresent(Bool.self, forKey: .nightOn) ?? d.nightOn
+        nightStartHour = try c.decodeIfPresent(Int.self, forKey: .nightStartHour) ?? d.nightStartHour
+        nightEndHour = try c.decodeIfPresent(Int.self, forKey: .nightEndHour) ?? d.nightEndHour
+        nightDim = try c.decodeIfPresent(Double.self, forKey: .nightDim) ?? d.nightDim
+        nightWarm = try c.decodeIfPresent(Double.self, forKey: .nightWarm) ?? d.nightWarm
+        breakOn = try c.decodeIfPresent(Bool.self, forKey: .breakOn) ?? d.breakOn
+        breakIntervalMin = try c.decodeIfPresent(Int.self, forKey: .breakIntervalMin) ?? d.breakIntervalMin
+        toneEngineOn = try c.decodeIfPresent(Bool.self, forKey: .toneEngineOn) ?? d.toneEngineOn
+        contrast = try c.decodeIfPresent(Double.self, forKey: .contrast) ?? d.contrast
+        gamma = try c.decodeIfPresent(Double.self, forKey: .gamma) ?? d.gamma
+        filterHighlight = try c.decodeIfPresent(Double.self, forKey: .filterHighlight) ?? d.filterHighlight
+        temperature = try c.decodeIfPresent(Double.self, forKey: .temperature) ?? d.temperature
+        bGamma = try c.decodeIfPresent(Double.self, forKey: .bGamma) ?? d.bGamma
+        rGamma = try c.decodeIfPresent(Double.self, forKey: .rGamma) ?? d.rGamma
+        gGamma = try c.decodeIfPresent(Double.self, forKey: .gGamma) ?? d.gGamma
+        saturation = try c.decodeIfPresent(Double.self, forKey: .saturation) ?? d.saturation
+        filterShadow = try c.decodeIfPresent(Double.self, forKey: .filterShadow) ?? d.filterShadow
+        uiSwitchesV2 = try c.decodeIfPresent(Bool.self, forKey: .uiSwitchesV2)
+    }
 }
 
 struct Profile: Codable, Identifiable, Equatable {

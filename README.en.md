@@ -12,13 +12,13 @@ The longer we stare at a screen, the more tired our eyes get. Some of that comes
 - Auto-restore at login; if the system resets your settings, EyeComfort quietly puts them back
 - 100% local: no network, no telemetry, no accounts
 
-> **Device support**: currently for **Apple-silicon (M-series) Mac laptops** on macOS 13 or later. Intel Macs, external displays and other devices are still in progress.
+> **Compatibility**: **macOS 12 (Monterey) and later**, **universal binary for both Intel and Apple-silicon (M-series) Macs**. The four low-level display switches are only available on Apple-silicon built-in displays; on Intel Macs the app tells you so, and brightness, tone and Eye care+ keep working. External displays are still being adapted.
 
 ## Download
 
 **Grab the installer directly (recommended):**
 
-👉 **[Download EyeComfort 1.4 (.dmg)](https://github.com/sun8001xx/EyeComfort/releases/latest)**
+👉 **[Download EyeComfort 1.5 (.dmg)](https://github.com/sun8001xx/EyeComfort/releases/latest)**
 
 Or browse [all releases](https://github.com/sun8001xx/EyeComfort/releases) and pick a version.
 
@@ -48,25 +48,29 @@ Three steps:
 | ![Presets](docs/screenshots/en_presets.png) | ![Features](docs/screenshots/en_switches.png) |
 | **Tone** | **Brightness** |
 | ![Tone](docs/screenshots/en_tone.png) | ![Brightness](docs/screenshots/en_brightness.png) |
+| **Eye care+** | |
+| ![Eye care+](docs/screenshots/en_eye.png) | |
 
 The interface is available in three languages (switch at the top right). Previews of the other two:
 
 | 中文 | 日本語 |
 |---|---|
 | ![中文](docs/screenshots/presets.png) | ![日本語](docs/screenshots/ja_presets.png) |
+| ![中文 eye](docs/screenshots/eye.png) | ![JA eye](docs/screenshots/ja_eye.png) |
 
 Other languages: [中文](README.md) · [日本語](README.ja.md)
 
 ## How to use it
 
-Four tabs, from simple to fine-tuning:
+Five tabs, from simple to fine-tuning:
 
 | Tab | What it's for |
 |---|---|
 | **Presets** | Ready-made sets of settings — tap to apply the whole set. Once you like your own tuning, name it and save it to switch back anytime |
 | **Features** | Four switches: **on = turn that built-in processing off**. Each row tells you the current result, and the bottom tracks "off X/4" |
 | **Tone** | Manual colour tuning (off by default). When on, sliders apply instantly; if things look off, **Reset to neutral** restores everything |
-| **Brightness** | Screen brightness; if the lowest hardware level is still too bright, use "Dim further" to go lower |
+| **Brightness** | Screen brightness; if the lowest hardware level is still too bright, use "Dim further" (software dimming) to go lower — all the way to black |
+| **Eye care+** | PWM flicker guard (minimum hardware brightness floor + software dimming), grayscale / low-color-level reading, scheduled night warming & dimming, eye-break reminders |
 
 You can also switch between **中文 / English / 日本語** at the top right — it applies right away and is remembered next time.
 
@@ -80,14 +84,16 @@ A few tips:
 Requires Xcode Command Line Tools (or Xcode).
 
 ```bash
-# Build the .app (arm64 / macOS 13+)
+# Build a universal binary (arm64 + x86_64 / macOS 12+)
 mkdir -p build/EyeComfort.app/Contents/MacOS build/EyeComfort.app/Contents/Resources
-swiftc -O -target arm64-apple-macos13.0 \
-  -sdk $(xcrun --show-sdk-path) \
-  -o build/EyeComfort.app/Contents/MacOS/EyeComfort \
-  Sources/*.swift \
-  -framework SwiftUI -framework AppKit -framework IOKit \
-  -framework CoreGraphics -framework CoreFoundation
+for arch in arm64 x86_64; do
+  swiftc -O -target $arch-apple-macos12.0 -sdk $(xcrun --show-sdk-path) \
+    -o /tmp/EyeComfort.$arch Sources/*.swift \
+    -framework SwiftUI -framework AppKit -framework IOKit \
+    -framework CoreGraphics -framework CoreFoundation
+done
+lipo -create /tmp/EyeComfort.arm64 /tmp/EyeComfort.x86_64 \
+  -output build/EyeComfort.app/Contents/MacOS/EyeComfort
 cp Resources/Info.plist build/EyeComfort.app/Contents/Info.plist
 cp Resources/AppIcon.icns build/EyeComfort.app/Contents/Resources/AppIcon.icns
 codesign -s - --force build/EyeComfort.app
@@ -99,7 +105,7 @@ open build/EyeComfort.app
 `Tests/main.swift` is a self-checking test runner: it asserts on the core logic **and** exercises the real display (the screen may change briefly and is restored at the end). Quit other display tools before running it:
 
 ```bash
-swiftc -O -target arm64-apple-macos13.0 -sdk $(xcrun --show-sdk-path) \
+swiftc -O -target arm64-apple-macos12.0 -sdk $(xcrun --show-sdk-path) \
   -o /tmp/eyetests Tests/main.swift \
   Sources/Brightness.swift Sources/Controller.swift Sources/Framebuffer.swift \
   Sources/LaunchAgent.swift Sources/Models.swift Sources/Store.swift Sources/ToneLUT.swift Sources/L10n.swift \
@@ -117,7 +123,8 @@ EYECOMFORT_HOME=/tmp/ec_test /tmp/eyetests
 
 ## Known limitations
 
-- Currently supports Apple-silicon (M-series) Mac laptop built-in displays only; other models and external displays are on the way
+- UI, brightness, tone and Eye care+ work on macOS 12+ (universal binary for Intel and Apple silicon); the four low-level display switches are currently only available on Apple-silicon built-in displays — Intel Macs see a note and everything else still works
+- External displays are still being adapted
 - Tone formulas are an approximation; every panel looks a little different — trust your own eyes
 - Uses private system interfaces; future macOS releases may break them
 - Not notarized: first launch needs manual approval (see step 2 above)

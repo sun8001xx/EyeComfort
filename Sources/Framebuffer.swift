@@ -37,6 +37,9 @@ enum Framebuffer {
         return IORegistryEntrySetCFProperty(node, cfName, cf) == kIOReturnSuccess
     }
 
+    /// 这台 Mac 是否提供这些底层帧缓冲开关（Apple 芯片内置屏才有；Intel / 外接屏可能为空）。
+    static var available: Bool { !status().isEmpty }
+
     /// 读当前各开关（true = 该特性开着）。
     static func status() -> [String: Bool] {
         var out: [String: Bool] = [:]
