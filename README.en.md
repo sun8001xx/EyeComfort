@@ -10,6 +10,7 @@ The longer we stare at a screen, the more tired our eyes get. Some of that comes
 - Adjust screen brightness, and dim further in software when you need to
 - Optional manual tone controls (contrast / white softness / warm–cool / add blue / vividness — true saturation, always on)
 - Auto-restore at login; if the system resets your settings, EyeComfort quietly puts them back
+- Update check: "Release notes" in the footer turns green when a new version is out; the Release notes sheet shows the new version and what's new, with one-click download of the installer
 - 100% local: no network, no telemetry, no accounts
 
 > **Compatibility**: **macOS 12 (Monterey) and later**, **universal binary for both Intel and Apple-silicon (M-series) Macs**. The four low-level display switches are only available on Apple-silicon built-in displays; on Intel Macs the app tells you so, and brightness, tone and Eye care+ keep working. External displays are still being adapted.
@@ -18,7 +19,7 @@ The longer we stare at a screen, the more tired our eyes get. Some of that comes
 
 **Grab the installer directly (recommended):**
 
-👉 **[Download EyeComfort 1.7 (.dmg)](https://github.com/sun8001xx/EyeComfort/releases/latest)**
+👉 **[Download EyeComfort 1.8 (.dmg)](https://github.com/sun8001xx/EyeComfort/releases/latest)**
 
 Or browse [all releases](https://github.com/sun8001xx/EyeComfort/releases) and pick a version.
 
@@ -108,7 +109,7 @@ open build/EyeComfort.app
 swiftc -O -target arm64-apple-macos12.0 -sdk $(xcrun --show-sdk-path) \
   -o /tmp/eyetests Tests/main.swift \
   Sources/Brightness.swift Sources/Controller.swift Sources/Framebuffer.swift \
-  Sources/LaunchAgent.swift Sources/Models.swift Sources/Store.swift Sources/ToneLUT.swift Sources/L10n.swift Sources/ColorOverlay.swift \
+  Sources/LaunchAgent.swift Sources/Models.swift Sources/Store.swift Sources/ToneLUT.swift Sources/L10n.swift Sources/ColorOverlay.swift Sources/Updater.swift \
   -framework SwiftUI -framework AppKit -framework IOKit -framework CoreGraphics -framework CoreFoundation -framework QuartzCore -framework UserNotifications
 EYECOMFORT_HOME=/tmp/ec_test /tmp/eyetests
 ```

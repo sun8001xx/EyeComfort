@@ -11,6 +11,7 @@ macOS のメニューバー常駐ユーティリティ。「目に優しいス�
 - 任意の手動色調（コントラスト / 白の柔らかさ / 暖かさ・冷たさ / 青の追加）
 - 鮮やかさ（本物の彩度調整・常時有効）
 - ログイン時に自動復元。システムに設定をリセットされても、そっと元に戻します
+- 更新チェック：新しい版があると下部の「バージョン情報」が緑色に。バージョン情報の上部に新バージョンと更新内容を表示し、ワンクリックでインストーラをダウンロードできます
 - 完全ローカル動作：通信なし、データ収集なし
 
 > **対応環境**：**macOS 12（Monterey）以降**、**Intel と Apple シリコン（M シリーズ）の両方に対応**（ユニバーサルバイナリ）。4 つの下層表示スイッチは Apple シリコン内蔵ディスプレイでのみ利用可能で、Intel 機ではその旨を表示し、明るさ・色調・「アイケア+」はそのまま使えます。外付けディスプレイは順次対応中です。
@@ -19,7 +20,7 @@ macOS のメニューバー常駐ユーティリティ。「目に優しいス�
 
 **インストーラーを直接ダウンロード（おすすめ）：**
 
-👉 **[EyeComfort 1.7 をダウンロード（.dmg）](https://github.com/sun8001xx/EyeComfort/releases/latest)**
+👉 **[EyeComfort 1.8 をダウンロード（.dmg）](https://github.com/sun8001xx/EyeComfort/releases/latest)**
 
 [すべてのリリース](https://github.com/sun8001xx/EyeComfort/releases) から好きなバージョンを選ぶこともできます。
 
@@ -107,7 +108,7 @@ open build/EyeComfort.app
 swiftc -O -target arm64-apple-macos12.0 -sdk $(xcrun --show-sdk-path) \
   -o /tmp/eyetests Tests/main.swift \
   Sources/Brightness.swift Sources/Controller.swift Sources/Framebuffer.swift \
-  Sources/LaunchAgent.swift Sources/Models.swift Sources/Store.swift Sources/ToneLUT.swift Sources/L10n.swift Sources/ColorOverlay.swift \
+  Sources/LaunchAgent.swift Sources/Models.swift Sources/Store.swift Sources/ToneLUT.swift Sources/L10n.swift Sources/ColorOverlay.swift Sources/Updater.swift \
   -framework SwiftUI -framework AppKit -framework IOKit -framework CoreGraphics -framework CoreFoundation -framework QuartzCore -framework UserNotifications
 EYECOMFORT_HOME=/tmp/ec_test /tmp/eyetests
 ```

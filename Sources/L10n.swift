@@ -194,6 +194,31 @@ extension Lang {
         "修复其他小问题，继续打磨使用体验。":
             ("Fixed a few small issues and continued polishing the experience.",
              "その他の小さな問題を修正し、使い勝手をさらに磨きました。"),
+        "发现新版本 %@（当前 %@）": ("New version %@ available (current %@)", "新しいバージョン %@ があります（現在 %@）"),
+        "这次更新了什么": ("What's new", "今回の更新内容"),
+        "正在下载安装包… %d%%": ("Downloading installer… %d%%", "インストーラをダウンロード中… %d%%"),
+        "已下载并打开：%@": ("Downloaded and opened: %@", "ダウンロードして開きました：%@"),
+        "把打开的窗口里的 EyeComfort 拖进「应用程序」，选择「替换」即可完成升级。": ("Drag EyeComfort from the opened window into Applications and choose Replace to finish upgrading.", "開いたウィンドウの EyeComfort を「アプリケーション」へドラッグし「置き換える」を選ぶと完了します。"),
+        "下载失败：%@。可点「去 GitHub 下载」手动下载。": ("Download failed: %@. You can click Open on GitHub to download manually.", "ダウンロード失敗：%@。「Open on GitHub」から手動でダウンロードできます。"),
+        "下载并升级": ("Download & upgrade", "ダウンロードして更新"),
+        "去 GitHub 下载": ("Open on GitHub", "Open on GitHub"),
+        "点「下载并升级」会把安装包存到「下载」文件夹并自动打开，拖进「应用程序」替换旧版即可。不会改动已安装的文件，也不需要管理员密码。": ("Download & upgrade saves the installer to your Downloads folder and opens it — drag EyeComfort into Applications and choose Replace. It never touches the installed copy and needs no admin password.", "「ダウンロードして更新」はインストーラを「ダウンロード」フォルダに保存して開きます。EyeComfort を「アプリケーション」へドラッグして「置き換える」を選ぶだけ。インストール済みのファイルは変更せず、管理者パスワードも不要です。"),
+        "正在检查更新…": ("Checking for updates…", "更新を確認中…"),
+        "已是最新版本（%@）": ("You're up to date (%@)", "最新バージョンです（%@）"),
+        "再查一次": ("Check again", "再確認"),
+        "检查更新失败（网络可能不通），不影响其他功能，可稍后再试。": ("Couldn't check for updates (network may be blocked). Everything else still works — try again later.", "更新の確認に失敗しました（ネットワークに接続できない可能性があります）。他の機能はそのまま使えます。後でもう一度お試しください。"),
+        "重试": ("Retry", "再試行"),
+        "检查更新": ("Check for updates", "更新を確認"),
+        "有新版本可用，点开查看": ("A new version is available — click to view", "新しいバージョンがあります。クリックで表示"),
+        "新增「检查更新」：打开面板时后台自动去 GitHub 看一眼有没有新版（不登录、不上传任何本机信息）；有新版时底栏「版本说明」会变绿加粗带绿点，已是最新版就保持灰色。":
+            ("Added Check for updates: the app quietly asks GitHub once in the background when the panel opens (no sign-in, no local data uploaded). When there is a new version, Release notes in the footer turns green, bold and gets a dot; when you're up to date it stays gray.",
+             "「更新を確認」を追加：パネルを開くとバックグラウンドで GitHub に最新版を問い合わせます（ログイン不要、端末情報は送信しません）。新しい版があると下部の「バージョン情報」が緑色の太字＋緑の点になり、最新なら灰色のままです。"),
+        "版本说明页顶部新增更新提示条：有新版时直接显示新版本号与这次更新了什么，可一键把安装包下载到「下载」文件夹并打开，拖进「应用程序」即完成升级（不改动已装文件，不需要管理员密码）。":
+            ("Release notes now has an update banner at the top: when a new version exists it shows the version number and what's new, and offers one-click download of the installer into Downloads and opens it — drag into Applications to finish. It never touches the installed copy and needs no admin password.",
+             "「バージョン情報」の上部に更新バナーを追加：新しい版があるとバージョン番号と更新内容を表示し、ワンクリックでインストーラを「ダウンロード」フォルダに保存して開けます。「アプリケーション」へドラッグすれば完了（既存ファイルは変更せず、管理者パスワード不要）。"),
+        "没有新版或网络不通时不打扰：显示「已是最新版本」，网络失败仅提示可稍后再试，不影响其他功能。":
+            ("No nagging when up to date or offline: it simply shows \"You're up to date\", and a network failure only says to try later — everything else keeps working.",
+             "最新版のときやオフラインのときは邪魔をしません。「最新バージョンです」と表示し、通信失敗時も後で再試行するよう案内するだけで、他の機能には影響しません。"),
         // 底部 / 版本说明
         "版本说明": ("Release notes", "バージョン情報"),
         "退出": ("Quit", "終了"),

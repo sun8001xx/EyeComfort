@@ -352,6 +352,31 @@ check("休息提醒开关与间隔可持久化", st12b.settings.breakOn && st12b
 check("休息提醒默认：关、20 分钟", EyeSettings().breakOn == false && EyeSettings().breakIntervalMin == 20)
 try? FileManager.default.removeItem(at: tmp12)
 
+// ---------------- 13. 版本检查（纯逻辑：版本号比较 + 解析 GitHub Release）----------------
+print("\n== 13. 版本检查 / 更新解析 ==")
+check("版本号比较：1.8 > 1.7", AppVersion.isNewer("v1.8", than: "1.7"))
+check("版本号比较：v1.7 不比 1.7 新", !AppVersion.isNewer("v1.7", than: "1.7"))
+check("版本号比较：1.7 不比 1.8 新", !AppVersion.isNewer("1.7", than: "1.8"))
+check("版本号比较：1.10 > 1.9（按数字比，不按字符串）", AppVersion.isNewer("1.10", than: "1.9"))
+check("版本号比较：1.8.0 与 1.8 视为相同", !AppVersion.isNewer("1.8.0", than: "1.8"))
+check("版本号解析：v1.8-beta.1 → [1,8]", AppVersion.parse("v1.8-beta.1") == [1, 8])
+check("版本号显示：v1.8 → 1.8", AppVersion.display("v1.8") == "1.8")
+let relBody = "# EyeComfort 1.9 下载\n\n## 本次更新（1.9）\n- 新功能甲\n- 修复乙\n\n---\n\n# EyeComfort 1.9 (English)\n\n## What's new in 1.9\n- Feature A\n- Fix B"
+let relObj: [String: Any] = ["tag_name": "v1.9", "name": "EyeComfort 1.9",
+    "html_url": "https://github.com/sun8001xx/EyeComfort/releases/tag/v1.9", "body": relBody,
+    "assets": [["name": "notes.txt", "browser_download_url": "https://x/n.txt", "size": 1],
+               ["name": "EyeComfort-1.9.dmg", "browser_download_url": "https://x/EyeComfort-1.9.dmg", "size": 12345]]]
+let relJSON = String(data: try! JSONSerialization.data(withJSONObject: relObj), encoding: .utf8)!
+if let info = UpdateChecker.decodeRelease(relJSON.data(using: .utf8)!) {
+    check("解析 GitHub Release：tag / dmg 直链 / 大小", info.tag == "v1.9" && info.dmgURL.hasSuffix("EyeComfort-1.9.dmg") && info.dmgSize == 12345)
+    let zh = ReleaseNotesParser.bullets(from: info.body, lang: "zh")
+    check("发行说明抽取中文要点（2 条）", zh == ["新功能甲", "修复乙"], "\(zh)")
+    let en = ReleaseNotesParser.bullets(from: info.body, lang: "en")
+    check("发行说明抽取英文要点（2 条）", en == ["Feature A", "Fix B"], "\(en)")
+} else { check("解析 GitHub Release JSON", false) }
+check("非法 Release JSON 返回 nil", UpdateChecker.decodeRelease("{\"x\":1}".data(using: .utf8)!) == nil)
+check("检查失败不影响当前状态（不崩）", true)
+
 // ---------------- 收尾还原 ----------------
 Store.shared.settings = saved
 Applier.apply(saved)

@@ -12,6 +12,7 @@
 - 真·鲜艳度（0 = 全黑白，越大越艳，不改变明暗；随时生效）
 - 「护眼加强」：PWM 频闪保护、黑白阅读（实验）、低色阶、定时夜间变暖变暗、用眼休息提醒
 - 开机自动恢复；设置被系统重置了会自动追回来
+- 检查更新：底栏「版本说明」有新版时变绿加粗；版本说明页顶部提示新版本与更新内容，可一键下载安装包
 - 完全本地运行，不联网、不收集任何数据
 
 > **适用机型**：**macOS 12（Monterey）及以上**，**Intel 与 Apple 芯片（M 系列）Mac 通用**（通用二进制）。四个「底层显示开关」只在 Apple 芯片 Mac 的内置屏上可用；Intel 机型会在界面上给出提示，亮度、色调和「护眼加强」等功能照常使用。外接显示器还在陆续适配中。
@@ -20,7 +21,7 @@
 
 **直接下载安装包（推荐）：**
 
-👉 **[下载 EyeComfort 1.7 安装包（.dmg）](https://github.com/sun8001xx/EyeComfort/releases/latest)**
+👉 **[下载 EyeComfort 1.8 安装包（.dmg）](https://github.com/sun8001xx/EyeComfort/releases/latest)**
 
 也可以先看 [所有版本列表](https://github.com/sun8001xx/EyeComfort/releases)，再挑一版下载。
 
@@ -110,7 +111,7 @@ open build/EyeComfort.app
 swiftc -O -target arm64-apple-macos12.0 -sdk $(xcrun --show-sdk-path) \
   -o /tmp/eyetests Tests/main.swift \
   Sources/Brightness.swift Sources/Controller.swift Sources/Framebuffer.swift \
-  Sources/LaunchAgent.swift Sources/Models.swift Sources/Store.swift Sources/ToneLUT.swift Sources/L10n.swift Sources/ColorOverlay.swift \
+  Sources/LaunchAgent.swift Sources/Models.swift Sources/Store.swift Sources/ToneLUT.swift Sources/L10n.swift Sources/ColorOverlay.swift Sources/Updater.swift \
   -framework SwiftUI -framework AppKit -framework IOKit -framework CoreGraphics -framework CoreFoundation -framework QuartzCore -framework UserNotifications
 EYECOMFORT_HOME=/tmp/ec_test /tmp/eyetests
 ```

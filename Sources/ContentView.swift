@@ -241,6 +241,7 @@ struct ContentView: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var watcher: Watcher
     @ObservedObject private var lang = Lang.shared
+    @ObservedObject private var updater = UpdateChecker.shared
 
     enum Tab: String, CaseIterable, Identifiable {
         case presets = "档位"
@@ -293,6 +294,7 @@ struct ContentView: View {
         }
         .onAppear {
             Reminder.shared.configure(on: store.settings.breakOn, intervalMin: store.settings.breakIntervalMin)
+            updater.autoCheckIfNeeded()
         }
     }
 
@@ -771,10 +773,23 @@ struct ContentView: View {
         HStack(spacing: 8) {
             AutoStartToggle()
             Spacer()
-            Button(L("版本说明")) { showReleaseNotes = true }
-                .controlSize(.small)
-                .buttonStyle(.borderless)
-                .foregroundStyle(.secondary)
+            Button {
+                showReleaseNotes = true
+            } label: {
+                if updater.hasUpdate {
+                    HStack(spacing: 4) {
+                        Circle().fill(Color(red: 0.10, green: 0.66, blue: 0.42)).frame(width: 6, height: 6)
+                        Text(L("版本说明")).font(.system(size: 12, weight: .semibold))
+                    }
+                    .foregroundStyle(Color(red: 0.10, green: 0.66, blue: 0.42))
+                } else {
+                    Text(L("版本说明")).font(.system(size: 12))
+                }
+            }
+            .controlSize(.small)
+            .buttonStyle(.borderless)
+            .foregroundStyle(updater.hasUpdate ? Color(red: 0.10, green: 0.66, blue: 0.42) : Color.secondary)
+            .help(updater.hasUpdate ? L("有新版本可用，点开查看") : "")
             Button(L("退出")) { NSApp.terminate(nil) }
                 .controlSize(.small)
                 .buttonStyle(.bordered)
@@ -913,6 +928,8 @@ extension Profile {
 struct ReleaseNotesView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var lang = Lang.shared
+    @ObservedObject private var updater = UpdateChecker.shared
+    @ObservedObject private var downloader = UpdateDownloader.shared
 
     private struct Note: Identifiable {
         let id = UUID()
@@ -922,6 +939,11 @@ struct ReleaseNotesView: View {
     }
 
     private let notes: [Note] = [
+        Note(version: "v1.8", date: "2026-12-19", items: [
+            "新增「检查更新」：打开面板时后台自动去 GitHub 看一眼有没有新版（不登录、不上传任何本机信息）；有新版时底栏「版本说明」会变绿加粗带绿点，已是最新版就保持灰色。",
+            "版本说明页顶部新增更新提示条：有新版时直接显示新版本号与这次更新了什么，可一键把安装包下载到「下载」文件夹并打开，拖进「应用程序」即完成升级（不改动已装文件，不需要管理员密码）。",
+            "没有新版或网络不通时不打扰：显示「已是最新版本」，网络失败仅提示可稍后再试，不影响其他功能。",
+        ]),
         Note(version: "v1.7", date: "2026-12-19", items: [
             "版本说明里新增「联系作者」与作者信息：作者 Allen，邮箱 MM70000@qq.com（点邮箱即可直接发信）。",
             "修复其他小问题，继续打磨使用体验。",
@@ -982,6 +1004,10 @@ struct ReleaseNotesView: View {
             .padding(.vertical, 14)
 
             Divider().opacity(0.5)
+
+            updateBanner
+                .padding(.horizontal, 18)
+                .padding(.top, 12)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
@@ -1052,5 +1078,146 @@ struct ReleaseNotesView: View {
         }
         .frame(width: 440, height: 520)
         .background(Color(nsColor: .windowBackgroundColor))
+        .onAppear { updater.check(silent: true) }
+    }
+
+    // MARK: 更新提示条
+
+    private let brandGreen = Color(red: 0.10, green: 0.66, blue: 0.42)
+
+    @ViewBuilder
+    private var updateBanner: some View {
+        switch updater.state {
+        case .available(let info):
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    Text("↑").font(.system(size: 12, weight: .bold))
+                    Text(L("发现新版本 %@（当前 %@）", AppVersion.display(info.tag), updater.currentVersion))
+                        .font(.system(size: 12.5, weight: .semibold))
+                    Spacer()
+                }
+                .foregroundStyle(brandGreen)
+                let bullets = ReleaseNotesParser.bullets(from: info.body, lang: lang.code.rawValue)
+                if !bullets.isEmpty {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(L("这次更新了什么")).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+                        ForEach(Array(bullets.prefix(6).enumerated()), id: \.offset) { _, t in
+                            HStack(alignment: .top, spacing: 5) {
+                                Text("•").font(.system(size: 11)).foregroundStyle(.secondary)
+                                Text(t).font(.system(size: 11)).foregroundStyle(.primary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+                }
+                // 下载状态
+                switch downloader.phase {
+                case .downloading:
+                    VStack(alignment: .leading, spacing: 4) {
+                        ProgressView(value: downloader.progress)
+                            .progressViewStyle(.linear)
+                        Text(L("正在下载安装包… %d%%", Int(downloader.progress * 100)))
+                            .font(.system(size: 10.5)).foregroundStyle(.secondary)
+                    }
+                case .done(let path):
+                    Text(L("已下载并打开：%@", (path as NSString).lastPathComponent))
+                        .font(.system(size: 10.5)).foregroundStyle(brandGreen)
+                    Text(L("把打开的窗口里的 EyeComfort 拖进「应用程序」，选择「替换」即可完成升级。"))
+                        .font(.system(size: 10.5)).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                case .failed(let msg):
+                    Text(L("下载失败：%@。可点「去 GitHub 下载」手动下载。", msg))
+                        .font(.system(size: 10.5)).foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                case .idle:
+                    HStack(spacing: 8) {
+                        Button {
+                            downloader.downloadAndOpen(info)
+                        } label: {
+                            Text(L("下载并升级")).font(.system(size: 11.5, weight: .medium))
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                        .tint(brandGreen)
+                        .disabled(info.dmgURL.isEmpty)
+                        Button {
+                            if let u = URL(string: info.htmlURL) { NSWorkspace.shared.open(u) }
+                        } label: {
+                            Text(L("去 GitHub 下载")).font(.system(size: 11.5))
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        Spacer()
+                    }
+                    Text(L("点「下载并升级」会把安装包存到「下载」文件夹并自动打开，拖进「应用程序」替换旧版即可。不会改动已安装的文件，也不需要管理员密码。"))
+                        .font(.system(size: 10)).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(brandGreen.opacity(0.10)))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(brandGreen.opacity(0.30), lineWidth: 0.6))
+
+        case .checking:
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.small)
+                Text(L("正在检查更新…")).font(.system(size: 11.5)).foregroundStyle(.secondary)
+                Spacer()
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.04)))
+
+        case .upToDate:
+            HStack(spacing: 6) {
+                Text("✓").font(.system(size: 11, weight: .bold)).foregroundStyle(brandGreen)
+                Text(L("已是最新版本（%@）", updater.currentVersion)).font(.system(size: 11.5)).foregroundStyle(.secondary)
+                Spacer()
+                Button {
+                    updater.check()
+                } label: {
+                    Text(L("再查一次")).font(.system(size: 10.5))
+                }
+                .buttonStyle(.borderless)
+                .controlSize(.small)
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.04)))
+
+        case .failed:
+            HStack(spacing: 6) {
+                Text("!").font(.system(size: 11, weight: .bold)).foregroundStyle(.orange)
+                Text(L("检查更新失败（网络可能不通），不影响其他功能，可稍后再试。")).font(.system(size: 11.5)).foregroundStyle(.secondary)
+                Spacer()
+                Button {
+                    updater.check()
+                } label: {
+                    Text(L("重试")).font(.system(size: 10.5))
+                }
+                .buttonStyle(.borderless)
+                .controlSize(.small)
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.orange.opacity(0.08)))
+
+        case .idle:
+            HStack(spacing: 6) {
+                Spacer()
+                Button {
+                    updater.check()
+                } label: {
+                    Text(L("检查更新")).font(.system(size: 11.5))
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                Spacer()
+            }
+            .padding(8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Color.primary.opacity(0.10), lineWidth: 0.6))
+        }
     }
 }
