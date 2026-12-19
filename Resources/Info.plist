@@ -5,8 +5,8 @@
     <key>CFBundleName</key><string>EyeComfort</string>
     <key>CFBundleDisplayName</key><string>EyeComfort</string>
     <key>CFBundleIdentifier</key><string>com.eyecomfort.app</string>
-    <key>CFBundleVersion</key><string>7</string>
-    <key>CFBundleShortVersionString</key><string>1.6</string>
+    <key>CFBundleVersion</key><string>8</string>
+    <key>CFBundleShortVersionString</key><string>1.7</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleExecutable</key><string>EyeComfort</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>

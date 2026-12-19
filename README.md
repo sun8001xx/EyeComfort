@@ -20,7 +20,7 @@
 
 **直接下载安装包（推荐）：**
 
-👉 **[下载 EyeComfort 1.6 安装包（.dmg）](https://github.com/sun8001xx/EyeComfort/releases/latest)**
+👉 **[下载 EyeComfort 1.7 安装包（.dmg）](https://github.com/sun8001xx/EyeComfort/releases/latest)**
 
 也可以先看 [所有版本列表](https://github.com/sun8001xx/EyeComfort/releases)，再挑一版下载。
 

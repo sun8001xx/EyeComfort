@@ -18,7 +18,7 @@ The longer we stare at a screen, the more tired our eyes get. Some of that comes
 
 **Grab the installer directly (recommended):**
 
-👉 **[Download EyeComfort 1.6 (.dmg)](https://github.com/sun8001xx/EyeComfort/releases/latest)**
+👉 **[Download EyeComfort 1.7 (.dmg)](https://github.com/sun8001xx/EyeComfort/releases/latest)**
 
 Or browse [all releases](https://github.com/sun8001xx/EyeComfort/releases) and pick a version.
 

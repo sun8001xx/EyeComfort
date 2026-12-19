@@ -184,6 +184,16 @@ extension Lang {
         "实际亮度 = 硬件背光 × 软件压暗。正常情况下只调硬件背光即可。":
             ("Actual brightness = hardware × software dim. Normally just adjust hardware.", "実際の明るさ＝ハードウェア×ソフト。通常はハードウェアのみでOK。"),
 
+        "联系作者": ("Contact the author", "作者に連絡"),
+        "作者": ("Author", "作者"),
+        "邮箱": ("Email", "メール"),
+        "点一下给作者发邮件": ("Click to email the author", "クリックで作者にメール"),
+        "版本说明里新增「联系作者」与作者信息：作者 Allen，邮箱 MM70000@qq.com（点邮箱即可直接发信）。":
+            ("Added Contact the author and author info to Release notes: Allen, MM70000@qq.com (click the address to send an email).",
+             "バージョン情報に「作者に連絡」と作者情報を追加：作者 Allen、メール MM70000@qq.com（アドレスをクリックでメール作成）。"),
+        "修复其他小问题，继续打磨使用体验。":
+            ("Fixed a few small issues and continued polishing the experience.",
+             "その他の小さな問題を修正し、使い勝手をさらに磨きました。"),
         // 底部 / 版本说明
         "版本说明": ("Release notes", "バージョン情報"),
         "退出": ("Quit", "終了"),

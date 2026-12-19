@@ -19,7 +19,7 @@ macOS のメニューバー常駐ユーティリティ。「目に優しいス�
 
 **インストーラーを直接ダウンロード（おすすめ）：**
 
-👉 **[EyeComfort 1.6 をダウンロード（.dmg）](https://github.com/sun8001xx/EyeComfort/releases/latest)**
+👉 **[EyeComfort 1.7 をダウンロード（.dmg）](https://github.com/sun8001xx/EyeComfort/releases/latest)**
 
 [すべてのリリース](https://github.com/sun8001xx/EyeComfort/releases) から好きなバージョンを選ぶこともできます。
 

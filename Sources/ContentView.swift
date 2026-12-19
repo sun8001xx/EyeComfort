@@ -922,6 +922,10 @@ struct ReleaseNotesView: View {
     }
 
     private let notes: [Note] = [
+        Note(version: "v1.7", date: "2026-12-19", items: [
+            "版本说明里新增「联系作者」与作者信息：作者 Allen，邮箱 MM70000@qq.com（点邮箱即可直接发信）。",
+            "修复其他小问题，继续打磨使用体验。",
+        ]),
         Note(version: "v1.6", date: "2026-12-18", items: [
             "「黑白阅读」改为合成器滤镜真去色：整屏真的变黑白（鲜艳度拉到 0 也是同一条通道，真去色、不再泛白）。⚠️ 说明：这个功能目前还是实验性的——屏幕休眠、锁屏或系统切换界面后，有可能自动恢复成彩色，再点一下开关即可（我们仍在继续优化）。",
             "修复「鲜艳度（饱和度）」只是泛白的问题：旧公式把白色也往下压，看起来发灰。现在真的增减颜色浓淡：0 = 全黑白，1.0 = 原样，越大越艳，不改变明暗。",
@@ -1005,6 +1009,39 @@ struct ReleaseNotesView: View {
                             Divider().opacity(0.4)
                         }
                     }
+                    // 联系作者 / 作者信息
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 6) {
+                            Text("✉").font(.system(size: 12))
+                            Text(L("联系作者")).font(.system(size: 12.5, weight: .semibold))
+                        }
+                        HStack(spacing: 4) {
+                            Text(L("作者")).font(.system(size: 11.5)).foregroundStyle(.secondary)
+                            Text("Allen").font(.system(size: 11.5, weight: .medium))
+                        }
+                        HStack(spacing: 4) {
+                            Text(L("邮箱")).font(.system(size: 11.5)).foregroundStyle(.secondary)
+                            Button {
+                                if let url = URL(string: "mailto:MM70000@qq.com") { NSWorkspace.shared.open(url) }
+                            } label: {
+                                Text("MM70000@qq.com")
+                                    .font(.system(size: 11.5, weight: .medium))
+                                    .foregroundStyle(Color(red: 0.10, green: 0.66, blue: 0.42))
+                            }
+                            .buttonStyle(.plain)
+                            .help(L("点一下给作者发邮件"))
+                        }
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(Color(red: 0.10, green: 0.66, blue: 0.42).opacity(0.09))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .stroke(Color(red: 0.10, green: 0.66, blue: 0.42).opacity(0.25), lineWidth: 0.6)
+                    )
                     Text(L("配置文件位置：~/Library/Application Support/EyeComfort/"))
                         .font(.system(size: 10.5))
                         .foregroundStyle(.secondary)
